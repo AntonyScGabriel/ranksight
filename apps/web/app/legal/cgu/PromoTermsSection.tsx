@@ -19,8 +19,10 @@ export function PromoTermsSection() {
           est présenté, les spectateurs sont invités à deviner le rang du joueur, puis le rang réel est révélé.
         </li>
         <li>
-          <strong>Un accord facultatif, explicite et séparé.</strong> Un clip n&apos;est utilisé que si son auteur a coché lui-même la case prévue, à
-          l&apos;envoi du clip ou plus tard dans « Mes clips ». La case n&apos;est jamais cochée par défaut. Refuser, ou ne rien cocher, ne change rien à
+          <strong>Un accord facultatif, explicite et séparé.</strong> Un clip n&apos;est utilisé que si son auteur a donné son accord : en cochant
+          lui-même la case prévue, à l&apos;envoi du clip ou plus tard dans « Mes clips », ou, s&apos;il a donné son accord par écrit à l&apos;éditeur
+          (message, email) pour ce clip, lorsqu&apos;un administrateur l&apos;enregistre avec la preuve de cet accord. L&apos;auteur en est alors
+          informé par email et peut le retirer à tout moment, comme un accord coché lui-même. La case n&apos;est jamais cochée par défaut. Refuser, ou ne rien cocher, ne change rien à
           la publication du clip dans le jeu, à ton compte ni à tes avantages. Chaque accord est enregistré avec sa date et la version des présentes
           conditions. Un clip proposé par un lien (YouTube, Medal) ou ajouté par l&apos;équipe de RankSight n&apos;est jamais utilisé : l&apos;équipe ne
           peut pas donner d&apos;accord à la place de l&apos;auteur.

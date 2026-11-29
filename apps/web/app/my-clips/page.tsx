@@ -126,6 +126,7 @@ export default function MyClipsPage() {
                         <>
                           <span className="font-semibold text-ink">Autorisé dans les vidéos RankSight</span> (TikTok, YouTube Shorts, Instagram Reels,
                           publications non sponsorisées des comptes officiels).
+                          {c.promoConsentSource === "ADMIN_RECORDED" && " Accord enregistré par l'équipe d'après ton accord écrit."}
                           {c.promoReview === "PENDING" && " L'équipe doit encore vérifier le clip avant toute vidéo."}
                           {c.promoReview === "REJECTED" && " L'équipe n'a pas retenu ce clip : il ne sera pas utilisé."}
                           {" "}Décoche pour retirer ton accord : le clip n&apos;est plus jamais utilisé, les vidéos en préparation sont abandonnées et

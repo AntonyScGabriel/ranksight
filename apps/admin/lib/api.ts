@@ -32,6 +32,13 @@ async function call<T>(path: string, init: RequestInit = {}, retry = true): Prom
 /** Routes /v1/admin/* (rôle modérateur ou administrateur vérifié par l'API). */
 export const adminFetch = <T>(path: string, init: RequestInit = {}) => call<T>(`/admin${path}`, init);
 
+/** Fichier protégé de l'administration (preuve d'accord) : même session que les autres appels */
+export async function adminBlob(path: string): Promise<Blob> {
+  const res = await fetch(`${API}/admin${path}`, { credentials: "include" });
+  if (!res.ok) throw new AdminError(res.status, res.status === 403 ? "Accès refusé." : `Erreur ${res.status}`);
+  return res.blob();
+}
+
 export interface Me {
   id: string;
   displayName: string;

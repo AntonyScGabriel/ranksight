@@ -18,6 +18,7 @@ const NAV = [
   ["/ranks", "Rangs", "◆"],
   ["/reports", "Signalements clips", "⚑"],
   ["/promo", "Vidéos promo à retirer", "⤫"],
+  ["/promo/consents", "Accord promo d'un joueur", "✍"],
   ["/moderation", "Signalements joueurs", "⚠"],
   ["/chat", "Chat global", "✉"],
   ["/suggestions", "Suggestions", "✎"],

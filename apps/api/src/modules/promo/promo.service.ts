@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { Cron } from "@nestjs/schedule";
 import { PROMO_PLATFORMS, PROMO_REMOVAL_DAYS, PROMO_TERMS_VERSION, type PromoPlatform } from "@ranksight/shared";
@@ -5,6 +6,7 @@ import type { Prisma } from "../../generated/prisma/client.js";
 import { AuditService } from "../../common/audit/audit.module.js";
 import { env } from "../../config/env.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
+import { MailService } from "../mail/mail.service.js";
 import { StorageService } from "../storage/storage.service.js";
 import { newServiceToken, PROMO_SCOPE, type ServiceTokenContext } from "./service-token.js";
 
@@ -14,6 +16,16 @@ const MAX_PAGE = 100;
 /** Journaux techniques des appels des jetons : conservés 12 mois (proposition à valider), puis supprimés */
 const ACCESS_LOG_RETENTION_DAYS = 365;
 const DAY_MS = 86_400_000;
+/** Preuves d'accord : captures ou PDF de petite taille, conservés en base */
+const PROOF_TYPES = ["image/png", "image/jpeg", "image/webp", "application/pdf"];
+const PROOF_MAX_BYTES = 600 * 1024;
+const MAGIC: Record<string, (b: Buffer) => boolean> = {
+  "image/png": (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+  "image/jpeg": (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  "image/webp": (b) => b.subarray(0, 4).toString("ascii") === "RIFF" && b.subarray(8, 12).toString("ascii") === "WEBP",
+  "application/pdf": (b) => b.subarray(0, 5).toString("ascii") === "%PDF-",
+};
+const matchesType = (data: Buffer, type: string) => !!MAGIC[type]?.(data);
 
 /**
  * Clip exploitable pour la promotion :
@@ -61,6 +73,7 @@ export class PromoService {
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
     private readonly audit: AuditService,
+    private readonly mail: MailService,
   ) {}
 
   // ---------- Export (jeton de service) ----------
@@ -90,7 +103,11 @@ export class PromoService {
       durationSec: c.durationSec,
       approvedAt: c.reviewedAt?.toISOString() ?? null,
       updatedAt: c.updatedAt.toISOString(),
-      consent: { version: grant?.termsVersion ?? PROMO_TERMS_VERSION, grantedAt: (grant?.createdAt ?? c.promoConsentAt)!.toISOString() },
+      consent: {
+        version: grant?.termsVersion ?? PROMO_TERMS_VERSION,
+        grantedAt: (grant?.createdAt ?? c.promoConsentAt)!.toISOString(),
+        source: grant?.source ?? "PLAYER",
+      },
       usage: PROMO_USAGE,
       audio: !c.promoMuteAudio,
       video: {
@@ -326,13 +343,33 @@ export class PromoService {
       }),
       this.prisma.clip.count({ where: { ...promoEligibleWhere(), id: clipId } }),
     ]);
+    const ownerId = (await this.prisma.clip.findUnique({ where: { id: clipId }, select: { uploaderId: true } }))?.uploaderId;
+    const actorIds = [...new Set(events.filter((e) => e.source === "ADMIN_RECORDED" && e.actorId).map((e) => e.actorId!))];
+    const names = new Map(
+      (await this.prisma.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, displayName: true } })).map((u) => [u.id, u.displayName]),
+    );
+    const proofIds = new Set(
+      (await this.prisma.promoConsentProof.findMany({ where: { eventId: { in: events.map((e) => e.id) } }, select: { eventId: true } })).map((p) => p.eventId),
+    );
     return {
       source: clip.source,
       consent: !!clip.promoConsentAt,
       consentAt: clip.promoConsentAt?.toISOString() ?? null,
       review: { status: clip.promoReviewStatus, at: clip.promoReviewedAt?.toISOString() ?? null, note: clip.promoReviewNote, muteAudio: clip.promoMuteAudio },
       exportable: eligible > 0,
-      consentEvents: events.map((e) => ({ action: e.action, byOwner: e.actorId !== null, termsVersion: e.termsVersion, reason: e.reason, createdAt: e.createdAt.toISOString() })),
+      consentEvents: events.map((e) => ({
+        id: e.id,
+        action: e.action,
+        source: e.source,
+        byOwner: e.action === "GRANT" ? e.source === "PLAYER" : e.actorId !== null && e.actorId === ownerId,
+        recordedBy: e.source === "ADMIN_RECORDED" ? names.get(e.actorId ?? "") ?? null : null,
+        agreedAt: e.agreedAt?.toISOString() ?? null,
+        proofNote: e.proofNote,
+        hasProof: proofIds.has(e.id),
+        termsVersion: e.termsVersion,
+        reason: e.reason,
+        createdAt: e.createdAt.toISOString(),
+      })),
       uses: uses.map((u) => ({
         id: u.id,
         tool: u.token.name,
@@ -349,6 +386,106 @@ export class PromoService {
         })),
       })),
     };
+  }
+
+  // ---------- Accord enregistré par un administrateur (preuve écrite de l'accord du joueur) ----------
+
+  /**
+   * Le joueur a donné son accord par écrit (message, email) sans pouvoir cocher la case lui-même : un administrateur
+   * (fondateur ou administrateur, jamais un modérateur) l'enregistre avec la preuve, la date de l'accord et la version
+   * des conditions. Le joueur est prévenu et peut retirer son accord à tout moment depuis « Mes clips ».
+   */
+  async recordAdminConsent(actorId: string, b: { clipId: string; agreedAt: Date; proofNote: string; proof: { name: string; contentType: string; base64: string } }) {
+    if (!this.consentEnabled) throw new ForbiddenException("La promotion sur les réseaux sociaux n'est pas encore proposée.");
+    if (!PROOF_TYPES.includes(b.proof.contentType)) throw new BadRequestException("Preuve refusée : PNG, JPEG, WebP ou PDF uniquement.");
+    const data = Buffer.from(b.proof.base64, "base64");
+    if (!data.length || data.length > PROOF_MAX_BYTES) throw new BadRequestException("Preuve vide ou trop volumineuse (600 Ko au plus).");
+    if (!matchesType(data, b.proof.contentType)) throw new BadRequestException("Le fichier de preuve ne correspond pas à son type.");
+    if (b.agreedAt.getTime() > Date.now() + 60_000) throw new BadRequestException("La date de l'accord ne peut pas être dans le futur.");
+    const clip = await this.prisma.clip.findUnique({
+      where: { id: b.clipId },
+      select: { deletedAt: true, source: true, linkProvider: true, promoConsentAt: true, uploaderId: true, uploader: { select: { status: true, email: true, displayName: true } }, game: { select: { name: true } } },
+    });
+    if (!clip || clip.deletedAt) throw new NotFoundException("Clip introuvable.");
+    if (clip.source !== "COMMUNITY") throw new BadRequestException("Seul un clip proposé par un joueur peut recevoir un accord : un clip ajouté par l'équipe n'a pas d'auteur sur le site.");
+    if (clip.linkProvider) throw new BadRequestException("Un clip proposé par un lien ne peut pas être repris dans les vidéos RankSight.");
+    if (clip.uploader.status !== "ACTIVE") throw new BadRequestException("Le compte du joueur n'est pas actif.");
+    if (clip.promoConsentAt) throw new ConflictException("Ce clip a déjà un accord en cours.");
+    if (clip.uploaderId === actorId) throw new BadRequestException("Pour vos propres clips, cochez la case dans « Mes clips ».");
+    const sha256 = createHash("sha256").update(data).digest("hex");
+    const event = await this.prisma.$transaction(async (tx) => {
+      const now = new Date();
+      await tx.clip.update({ where: { id: b.clipId }, data: { promoConsentAt: now } });
+      const created = await tx.promoConsentEvent.create({
+        data: {
+          clipId: b.clipId, actorId, action: "GRANT", termsVersion: PROMO_TERMS_VERSION, createdAt: now,
+          source: "ADMIN_RECORDED", agreedAt: b.agreedAt, proofNote: b.proofNote,
+        },
+      });
+      await tx.promoConsentProof.create({
+        data: { eventId: created.id, fileName: b.proof.name.slice(0, 120), contentType: b.proof.contentType, size: data.length, sha256, data },
+      });
+      return created;
+    });
+    await this.audit.log(actorId, "clip.promo_consent_recorded", "clip", b.clipId, { eventId: event.id, agreedAt: b.agreedAt.toISOString(), proofSha256: sha256 }, { targetUserId: clip.uploaderId });
+    if (clip.uploader.email) {
+      const text =
+        `Bonjour ${clip.uploader.displayName},\n\n` +
+        `Suite à ton accord écrit du ${b.agreedAt.toLocaleDateString("fr-FR")}, l'équipe RankSight a enregistré ton autorisation de reprendre ton clip ${clip.game.name} ` +
+        `dans ses vidéos « Devine le rang » publiées sur TikTok, YouTube Shorts et Instagram Reels (publications non sponsorisées, sans tes pseudos).\n\n` +
+        `Tu peux retirer cet accord à tout moment depuis « Mes clips » : le clip ne sera plus utilisé et les vidéos déjà publiées seront retirées sous ${PROMO_REMOVAL_DAYS} jours.\n` +
+        `Si tu n'as pas donné cet accord, retire-le et écris-nous via la page Contact.`;
+      await this.mail.send({ to: clip.uploader.email, subject: "Ton accord pour les vidéos RankSight a été enregistré", text, html: text.replace(/\n/g, "<br>") });
+    }
+    return this.clipPromo(b.clipId);
+  }
+
+  /** Accord enregistré invalide (preuve insuffisante, erreur) : il prend fin comme un retrait */
+  async invalidateConsent(actorId: string, clipId: string, reason: string) {
+    const removals = await this.prisma.$transaction((tx) => this.endConsent(clipId, actorId, `accord invalidé par l'administration : ${reason}`.slice(0, 100), tx));
+    await this.audit.log(actorId, "clip.promo_consent_invalidated", "clip", clipId, { reason, removals });
+    return this.clipPromo(clipId);
+  }
+
+  /** Origine de l'accord en cours de chaque clip (dernier accord enregistré) */
+  async consentSources(clipIds: string[]) {
+    const grants = await this.prisma.promoConsentEvent.findMany({
+      where: { clipId: { in: clipIds }, action: "GRANT" },
+      orderBy: { createdAt: "desc" },
+      select: { clipId: true, source: true },
+    });
+    const sources = new Map<string, "PLAYER" | "ADMIN_RECORDED">();
+    for (const g of grants) if (!sources.has(g.clipId)) sources.set(g.clipId, g.source);
+    return sources;
+  }
+
+  /** Clips d'un joueur et leur état de promotion (recherche par l'administration) */
+  async playerClips(userId: string) {
+    const clips = await this.prisma.clip.findMany({
+      where: { uploaderId: userId, deletedAt: null, source: "COMMUNITY" },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      select: { id: true, status: true, createdAt: true, linkProvider: true, promoConsentAt: true, promoReviewStatus: true, game: { select: { name: true } }, rank: { select: { name: true } } },
+    });
+    const grants = await this.prisma.promoConsentEvent.findMany({
+      where: { clipId: { in: clips.map((c) => c.id) }, action: "GRANT" },
+      orderBy: { createdAt: "desc" },
+      select: { clipId: true, source: true },
+    });
+    const lastSource = new Map<string, string>();
+    for (const g of grants) if (!lastSource.has(g.clipId)) lastSource.set(g.clipId, g.source);
+    return clips.map((c) => ({
+      id: c.id, status: c.status, createdAt: c.createdAt.toISOString(), game: c.game.name, rank: c.rank.name, link: !!c.linkProvider,
+      consent: !!c.promoConsentAt, consentSource: c.promoConsentAt ? lastSource.get(c.id) ?? null : null, review: c.promoReviewStatus,
+    }));
+  }
+
+  /** Fichier de preuve d'un accord enregistré par un administrateur */
+  async proof(eventId: string, actorId: string) {
+    const proof = await this.prisma.promoConsentProof.findUnique({ where: { eventId } });
+    if (!proof) throw new NotFoundException("Preuve introuvable.");
+    await this.audit.log(actorId, "promo.proof_view", "promo_consent_event", eventId);
+    return proof;
   }
 
   /** Demandes de suppression (administration), les plus urgentes d'abord */

@@ -476,6 +476,8 @@ export const MyClipDto = z.object({
   promoConsent: z.boolean().nullable().default(null),
   /** Vérification du clip par l'équipe avant toute vidéo promotionnelle (null : option non proposée) */
   promoReview: z.enum(["PENDING", "APPROVED", "REJECTED"]).nullable().default(null),
+  /** Accord coché par le joueur, ou enregistré par l'équipe à partir de son accord écrit (le joueur peut toujours le retirer) */
+  promoConsentSource: z.enum(["PLAYER", "ADMIN_RECORDED"]).nullable().default(null),
 });
 export type MyClipDto = z.infer<typeof MyClipDto>;
 

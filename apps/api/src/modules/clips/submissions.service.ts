@@ -93,7 +93,13 @@ export class SubmissionsService {
       orderBy: { createdAt: "desc" },
       take: 100,
     });
-    return Promise.all(clips.map((c) => this.toDto(c)));
+    const sources = await this.promo.consentSources(clips.filter((c) => c.promoConsentAt).map((c) => c.id));
+    return Promise.all(
+      clips.map(async (c) => {
+        const dto = await this.toDto(c);
+        return dto.promoConsentSource ? { ...dto, promoConsentSource: sources.get(c.id) ?? "PLAYER" } : dto;
+      }),
+    );
   }
 
   /** Le joueur peut supprimer n'importe lequel de ses clips : en attente, accepté ou refusé. */
@@ -146,6 +152,7 @@ export class SubmissionsService {
       linkUrl: clipLinkUrl(c),
       promoConsent: this.promo.consentEnabled && !c.linkProvider && c.source === "COMMUNITY" ? !!c.promoConsentAt : null,
       promoReview: this.promo.consentEnabled && !c.linkProvider && c.source === "COMMUNITY" ? c.promoReviewStatus : null,
+      promoConsentSource: this.promo.consentEnabled && c.promoConsentAt ? "PLAYER" : null,
     };
   }
 }

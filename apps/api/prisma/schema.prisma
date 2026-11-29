@@ -1574,6 +1574,12 @@ enum PromoConsentAction {
   WITHDRAW
 }
 
+/// Origine d'un accord : coché par le joueur lui-même, ou enregistré par un administrateur à partir d'une preuve écrite
+enum PromoConsentSource {
+  PLAYER
+  ADMIN_RECORDED
+}
+
 enum PromoReviewStatus {
   PENDING
   APPROVED
@@ -1602,7 +1608,14 @@ model PromoConsentEvent {
   termsVersion String             @map("terms_version") @db.VarChar(32)
   /// Motif d'un retrait : par le joueur, clip supprimé, refusé ou retiré de la publication
   reason       String?            @db.VarChar(100)
+  /// Accord coché par le joueur, ou enregistré par un administrateur (fondateur ou administrateur, jamais un modérateur)
+  source       PromoConsentSource @default(PLAYER)
+  /// Accord enregistré par un administrateur : date à laquelle le joueur a donné son accord, et description de la preuve
+  agreedAt     DateTime?          @map("agreed_at")
+  proofNote    String?            @map("proof_note") @db.VarChar(500)
   createdAt    DateTime           @default(now()) @map("created_at")
+
+  proof PromoConsentProof?
 
   @@index([clipId, createdAt])
   @@map("promo_consent_events")
@@ -1706,4 +1719,21 @@ model PromoRemovalRequest {
   @@index([status, dueAt])
   @@index([clipId])
   @@map("promo_removal_requests")
+}
+
+/// Preuve de l'accord d'un joueur enregistré par un administrateur (capture d'un message, email…), conservée en base avec
+/// son empreinte SHA-256. Consultable par les administrateurs uniquement.
+model PromoConsentProof {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  eventId     String   @unique @map("event_id") @db.Uuid
+  fileName    String   @map("file_name") @db.VarChar(120)
+  contentType String   @map("content_type") @db.VarChar(40)
+  size        Int
+  sha256      String   @db.Char(64)
+  data        Bytes
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  event PromoConsentEvent @relation(fields: [eventId], references: [id], onDelete: Restrict)
+
+  @@map("promo_consent_proofs")
 }

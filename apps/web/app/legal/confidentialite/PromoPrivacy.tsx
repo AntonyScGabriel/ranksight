@@ -5,7 +5,7 @@ export function PromoPrivacyRows() {
   return (
     <>
       <tr>
-        <td>Accord ou retrait pour la promotion d&apos;un clip (identifiant du clip et de ton compte, date, version des conditions, motif d&apos;un retrait)</td>
+        <td>Accord ou retrait pour la promotion d&apos;un clip (identifiant du clip et de ton compte, date, version des conditions, motif d&apos;un retrait ; pour un accord donné par écrit : date de l&apos;accord, description et copie de la preuve, administrateur qui l&apos;a enregistré)</td>
         <td>Prouver ton accord et respecter son retrait</td>
         <td>Consentement pour l&apos;utilisation du clip ; intérêt légitime pour la conservation de la preuve</td>
       </tr>

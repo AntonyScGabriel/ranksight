@@ -84,6 +84,8 @@ export default function MyClipsScreen() {
               <Text style={{ color: colors.muted, fontSize: 12, flex: 1 }}>
                 {item.promoConsent
                   ? `Autorisé dans les vidéos RankSight (TikTok, YouTube Shorts, Instagram Reels, sans publicité payante).${
+                      item.promoConsentSource === "ADMIN_RECORDED" ? " Accord enregistré par l'équipe d'après ton accord écrit." : ""
+                    }${
                       item.promoReview === "PENDING" ? " En attente de vérification par l'équipe." : item.promoReview === "REJECTED" ? " Non retenu par l'équipe." : ""
                     }`
                   : "Facultatif : autoriser ce clip dans les vidéos RankSight sur les réseaux sociaux (jeu et rang affichés, jamais tes pseudos)."}

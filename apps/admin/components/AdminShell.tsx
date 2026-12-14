@@ -17,6 +17,7 @@ const NAV = [
   ["/events", "Événements", "🏆"],
   ["/ranks", "Rangs", "◆"],
   ["/reports", "Signalements clips", "⚑"],
+  ["/scouting", "Recherche de clips", "⌕"],
   ["/promo", "Vidéos promo à retirer", "⤫"],
   ["/promo/consents", "Accord promo d'un joueur", "✍"],
   ["/moderation", "Signalements joueurs", "⚠"],

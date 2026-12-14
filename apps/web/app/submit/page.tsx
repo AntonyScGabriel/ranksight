@@ -5,7 +5,7 @@ import Link from "next/link";
 import {
   CLIP_DURATION_LABEL, CLIP_LINK_PROVIDER_LABEL, CLIP_MAX_BYTES, CLIP_MAX_MB, CLIP_MAX_SEC, CLIP_MIN_SEC, clipDurationOk, clipEmbedUrl, formatClipClock, parseClipClock, parseClipLink,
   GAME_PLATFORMS, InGamePseudo, PLATFORM_LABEL, REGION_LABEL, REGIONS, firstIssue,
-  type GameDto, type GameSlug, type Platform, type Region,
+  type GameDto, type GameSlug, type Platform, type Region, type ScoutInvitationDto,
 } from "@ranksight/shared";
 import { api, ApiError, uploadToSignedUrl, videoDuration } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -37,9 +37,25 @@ export default function SubmitPage() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  // Lien d'invitation reçu après une demande d'accord de RankSight (clip repéré sur Twitch ou Reddit)
+  const [invitationCode, setInvitationCode] = useState<string | null>(null);
+  const [invitation, setInvitation] = useState<ScoutInvitationDto | null>(null);
+  const [invitationError, setInvitationError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.games().then(setGames).catch(() => setError("Impossible de charger la liste des jeux."));
+    const code = new URLSearchParams(window.location.search).get("invitation");
+    api.games()
+      .then(async (list) => {
+        setGames(list);
+        if (!code) return;
+        // Jeu de l'invitation choisi d'office
+        const inv = await api.scoutInvitation(code).catch(() => null);
+        setInvitationCode(code);
+        setInvitation(inv);
+        if (!inv) setInvitationError("Cette invitation n'est plus valable. Tu peux quand même proposer ton clip.");
+        else if (list.some((g) => g.id === inv.game.id)) setGameId((current) => current || inv.game.id);
+      })
+      .catch(() => setError("Impossible de charger la liste des jeux."));
     api.promoTerms().then(setPromoTerms).catch(() => setPromoTerms(null));
   }, []);
 
@@ -95,6 +111,7 @@ export default function SubmitPage() {
         proofUrl: proofUrl.trim() || undefined,
         note: note.trim() || undefined,
         ownsRights: true,
+        invitation: invitation && gameId === invitation.game.id ? invitationCode ?? undefined : undefined,
         promoConsent: promoTerms?.enabled ? promoConsent : undefined,
       });
       setDone(true);
@@ -121,6 +138,7 @@ export default function SubmitPage() {
         proofUrl: proofUrl.trim() || undefined,
         note: note.trim() || undefined,
         ownsRights: true,
+        invitation: invitation && gameId === invitation.game.id ? invitationCode ?? undefined : undefined,
       });
       setDone(true);
     } catch (err) {
@@ -131,7 +149,7 @@ export default function SubmitPage() {
   };
 
   if (loading) return <Skeleton />;
-  if (!me) return <LoginRequired next="/submit" text="Connecte-toi pour proposer un clip." />;
+  if (!me) return <LoginRequired next={invitationCode ? `/submit?invitation=${encodeURIComponent(invitationCode)}` : "/submit"} text="Connecte-toi pour proposer un clip." />;
 
   if (done) {
     return (
@@ -152,6 +170,17 @@ export default function SubmitPage() {
         <h1 className="font-display text-3xl font-bold">Proposer un clip</h1>
         <p className="mt-1 text-muted">Ton clip sera vérifié avant d&apos;être proposé aux autres joueurs.</p>
       </header>
+
+      {invitation && (
+        <div className="glass space-y-1 border border-violet/40 p-4 text-sm">
+          <p className="font-semibold">Merci d&apos;avoir répondu à notre invitation !</p>
+          <p className="text-muted">
+            Clip concerné : <a href={invitation.url} target="_blank" rel="noreferrer" className="underline">{invitation.title}</a> ({invitation.game.name}).
+            Envoie la vidéo en fichier, ou avec un lien YouTube ou Medal, et indique ton vrai rang. Tu pourras la retirer quand tu veux depuis « Mes clips ».
+          </p>
+        </div>
+      )}
+      {invitationError && <p className="text-sm text-muted">{invitationError}</p>}
 
       <form onSubmit={submit} className="glass space-y-4 p-6">
         <Field label="Jeu">

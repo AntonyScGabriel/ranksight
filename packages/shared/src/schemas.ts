@@ -442,6 +442,8 @@ export const SubmitClipInput = z.object({
   ownsRights: z.literal(true, { message: "Tu dois être l'auteur du clip ou avoir l'accord de son auteur." }),
   /** Accord facultatif à la reprise du clip dans les vidéos RankSight sur les réseaux sociaux (décoché par défaut) */
   promoConsent: z.boolean().optional(),
+  /** Code du lien d'invitation reçu après une demande d'accord de RankSight (clip repéré sur Twitch ou Reddit) */
+  invitation: z.string().regex(/^[A-Za-z0-9_-]{32}$/, "Invitation invalide.").optional(),
 }).refine((c) => !!c.storageKey !== !!c.link, { message: "Envoie un fichier vidéo ou un lien YouTube / Medal.", path: ["link"] })
   .refine((c) => !c.link || parseClipLink(c.link), { message: "Seuls les liens YouTube et Medal sont acceptés.", path: ["link"] });
 export type SubmitClipInput = z.infer<typeof SubmitClipInput>;

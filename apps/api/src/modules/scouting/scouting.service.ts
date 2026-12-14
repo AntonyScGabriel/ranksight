@@ -1,0 +1,266 @@
+import { randomBytes } from "node:crypto";
+import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { Cron } from "@nestjs/schedule";
+import type { Redis } from "ioredis";
+import {
+  GAME_SLUGS, SCOUT_GAME_SOURCES, SCOUT_STATUSES, keepFound, rankHint, redditComposeUrl, scoutMessage, scoutScore,
+  type GameSlug, type ScoutCandidateDto, type ScoutFound, type ScoutInvitationDto, type ScoutMessageDto, type ScoutOverviewDto, type ScoutStatus,
+} from "@ranksight/shared";
+import type { Prisma, ScoutCandidate } from "../../generated/prisma/client.js";
+import { AuditService } from "../../common/audit/audit.module.js";
+import { env } from "../../config/env.js";
+import { PrismaService } from "../../prisma/prisma.service.js";
+import { REDIS } from "../../redis/redis.module.js";
+import { ScoutSources } from "./scout-sources.js";
+
+const DAY_MS = 86_400_000;
+/** Fenêtre de recherche Twitch : clips créés pendant les 2 derniers jours */
+const TWITCH_WINDOW_MS = 2 * DAY_MS;
+/** Un clip trouvé peut entrer dans une sélection quotidienne pendant 7 jours */
+const SHORTLIST_MAX_AGE_MS = 7 * DAY_MS;
+/** Clips non retenus, refusés ou écartés : supprimés après 90 jours (aucune donnée gardée sans raison) */
+const RETENTION_DAYS = 90;
+/** Statuts modifiables à la main ; SUBMITTED ne vient que de l'envoi de l'auteur */
+const OPEN: ScoutStatus[] = ["NEW", "CONTACTED"];
+
+type CandidateWithGame = ScoutCandidate & { game: { slug: string; name: string } };
+
+/** Jour civil à Paris (la sélection est datée du jour où l'administration la voit) */
+export const parisDay = (d = new Date()) => new Date(`${d.toLocaleDateString("en-CA", { timeZone: "Europe/Paris" })}T00:00:00Z`);
+
+@Injectable()
+export class ScoutingService {
+  private readonly logger = new Logger(ScoutingService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly sources: ScoutSources,
+    private readonly audit: AuditService,
+    @Inject(REDIS) private readonly redis: Redis,
+  ) {}
+
+  async overview(): Promise<ScoutOverviewDto> {
+    const [last, grouped] = await Promise.all([
+      this.prisma.scoutRun.findFirst({ orderBy: { startedAt: "desc" } }),
+      this.prisma.scoutCandidate.groupBy({ by: ["status"], _count: { _all: true } }),
+    ]);
+    const counts = Object.fromEntries(SCOUT_STATUSES.map((s) => [s, 0])) as Record<ScoutStatus, number>;
+    for (const g of grouped) counts[g.status] = g._count._all;
+    // Les clips trouvés mais jamais retenus ne sont pas « à contacter »
+    counts.NEW = await this.prisma.scoutCandidate.count({ where: { status: "NEW", shortlistedOn: { not: null } } });
+    return {
+      sources: { twitch: this.sources.twitchReady, reddit: this.sources.redditReady },
+      dailyEnabled: env().SCOUTING_DAILY,
+      perGame: env().SCOUTING_PER_GAME,
+      lastRun: last && {
+        startedAt: last.startedAt.toISOString(), finishedAt: last.finishedAt?.toISOString() ?? null,
+        found: last.found, added: last.added, shortlisted: last.shortlisted, errors: last.errors, manual: last.manual,
+      },
+      counts,
+    };
+  }
+
+  async list(status: ScoutStatus, game?: string): Promise<ScoutCandidateDto[]> {
+    const where: Prisma.ScoutCandidateWhereInput = {
+      status,
+      ...(status === "NEW" ? { shortlistedOn: { not: null } } : {}),
+      ...(game ? { game: { slug: game } } : {}),
+    };
+    const rows = await this.prisma.scoutCandidate.findMany({
+      where,
+      include: { game: { select: { slug: true, name: true } } },
+      orderBy: status === "NEW" ? [{ shortlistedOn: "desc" }, { score: "desc" }] : [{ updatedAt: "desc" }],
+      take: 100,
+    });
+    return rows.map((r) => this.toDto(r));
+  }
+
+  @Cron("0 8 * * *", { timeZone: "Europe/Paris" })
+  async daily() {
+    if (!env().SCOUTING_DAILY || !(this.sources.twitchReady || this.sources.redditReady)) return;
+    await this.search(false).catch((e: Error) => this.logger.warn(`Recherche quotidienne : ${e.message}`));
+  }
+
+  /** Recherche sur les sources configurées, enregistrement des nouveaux clips, puis sélection du jour par jeu */
+  async search(manual: boolean, actorId: string | null = null) {
+    if (!this.sources.twitchReady && !this.sources.redditReady) {
+      throw new BadRequestException("Aucune source configurée : ajoute les clés Twitch ou Reddit dans la configuration de l'API.");
+    }
+    if (!(await this.redis.set("scouting:lock", "1", "EX", 900, "NX"))) throw new ConflictException("Une recherche est déjà en cours.");
+    const run = await this.prisma.scoutRun.create({ data: { manual } });
+    const errors: string[] = [];
+    let found = 0;
+    let added = 0;
+    try {
+      const filters = { minViews: env().SCOUTING_MIN_VIEWS, languages: env().SCOUTING_LANGUAGES };
+      const slugs = env().SCOUTING_GAMES.filter((s): s is GameSlug => (GAME_SLUGS as readonly string[]).includes(s));
+      const games = await this.prisma.game.findMany({ where: { slug: { in: slugs }, isActive: true }, include: { ranks: { select: { tier: true, name: true } } } });
+      const now = new Date();
+      for (const game of games) {
+        const where = SCOUT_GAME_SOURCES[game.slug as GameSlug];
+        const batch: ScoutFound[] = [];
+        if (this.sources.twitchReady) {
+          await this.sources.twitchClips(where.twitchGameId, new Date(now.getTime() - TWITCH_WINDOW_MS), now)
+            .then((f) => batch.push(...f), (e: Error) => errors.push(`${game.name} · ${e.message}`));
+        }
+        if (this.sources.redditReady) {
+          for (const sub of where.subreddits) {
+            await this.sources.redditTop(sub).then((f) => batch.push(...f), (e: Error) => errors.push(`${game.name} · ${e.message}`));
+          }
+        }
+        found += batch.length;
+        const tiers = [...new Set(game.ranks.flatMap((r) => [r.tier, r.name]))];
+        // Seuls les clips de gameplay dont le titre donne le rang sont gardés : rang inconnu ou caméra annoncée = écarté
+        const kept = batch
+          .filter((f) => keepFound(f, filters))
+          .map((f) => ({ f, hint: rankHint(f.title, tiers) }))
+          .filter((k): k is { f: ScoutFound; hint: string } => !!k.hint);
+        const res = await this.prisma.scoutCandidate.createMany({
+          skipDuplicates: true,
+          data: kept.map(({ f, hint }) => ({ ...f, gameId: game.id, rankHint: hint.slice(0, 40), score: scoutScore(f, now) })),
+        });
+        added += res.count;
+      }
+      const shortlisted = await this.shortlist(games.map((g) => g.id));
+      const errorText = errors.length ? [...new Set(errors)].join(" · ").slice(0, 1000) : null;
+      await this.prisma.scoutRun.update({ where: { id: run.id }, data: { finishedAt: new Date(), found, added, shortlisted, errors: errorText } });
+      if (actorId) await this.audit.log(actorId, "scouting.search", "scout_run", run.id, { found, added, shortlisted });
+      return { found, added, shortlisted, errors: errorText };
+    } catch (e) {
+      await this.prisma.scoutRun.update({ where: { id: run.id }, data: { finishedAt: new Date(), found, added, errors: (e as Error).message.slice(0, 1000) } });
+      throw e;
+    } finally {
+      await this.redis.del("scouting:lock");
+    }
+  }
+
+  /** Complète la sélection du jour de chaque jeu jusqu'à SCOUTING_PER_GAME clips, les mieux classés d'abord */
+  private async shortlist(gameIds: string[]) {
+    const day = parisDay();
+    const perGame = env().SCOUTING_PER_GAME;
+    let total = 0;
+    for (const gameId of gameIds) {
+      const already = await this.prisma.scoutCandidate.count({ where: { gameId, shortlistedOn: day } });
+      if (already >= perGame) continue;
+      const picks = await this.prisma.scoutCandidate.findMany({
+        where: { gameId, status: "NEW", shortlistedOn: null, foundAt: { gte: new Date(Date.now() - SHORTLIST_MAX_AGE_MS) } },
+        orderBy: { score: "desc" },
+        take: perGame - already,
+        select: { id: true },
+      });
+      if (!picks.length) continue;
+      const r = await this.prisma.scoutCandidate.updateMany({ where: { id: { in: picks.map((p) => p.id) } }, data: { shortlistedOn: day } });
+      total += r.count;
+    }
+    return total;
+  }
+
+  /** Demande d'accord prête à envoyer, avec le lien d'invitation (créé une seule fois et réutilisé) */
+  async message(id: string, actorId: string): Promise<ScoutMessageDto> {
+    let c = await this.get(id);
+    if (!OPEN.includes(c.status)) throw new ConflictException("Ce clip n'attend plus de demande d'accord.");
+    if (!c.inviteCode) {
+      c = await this.prisma.scoutCandidate.update({
+        where: { id },
+        data: { inviteCode: randomBytes(24).toString("base64url") },
+        include: { game: { select: { slug: true, name: true } } },
+      });
+      await this.audit.log(actorId, "scouting.invite_created", "scout_candidate", id, { source: c.source, author: c.authorName });
+    }
+    const inviteUrl = `${env().WEB_URL}/submit?invitation=${c.inviteCode}`;
+    const msg = scoutMessage({ source: c.source, authorName: c.authorName, title: c.title, url: c.url, gameName: c.game.name, language: c.language, inviteUrl });
+    const reddit = c.source === "REDDIT";
+    return {
+      ...msg,
+      inviteUrl,
+      contactUrl: reddit ? redditComposeUrl(c.authorName, msg.subject, msg.body) : `${c.authorUrl}/about`,
+      prefilled: reddit,
+    };
+  }
+
+  /** Suivi à la main : demande envoyée, refus ou absence de réponse, clip écarté, remis à contacter */
+  async setStatus(id: string, status: "NEW" | "CONTACTED" | "DECLINED" | "DISMISSED", note: string | undefined, actorId: string) {
+    const c = await this.get(id);
+    if (c.status === "SUBMITTED") throw new ConflictException("L'auteur a déjà proposé ce clip : il se gère maintenant dans « Clips ».");
+    const now = new Date();
+    const updated = await this.prisma.scoutCandidate.update({
+      where: { id },
+      data: {
+        status,
+        note: note ?? c.note,
+        ...(status === "CONTACTED" ? { contactedAt: c.contactedAt ?? now } : {}),
+        ...(status === "DECLINED" ? { answeredAt: now } : {}),
+        // Clip écarté ou refusé : le lien d'invitation ne fonctionne plus
+        ...(status === "DECLINED" || status === "DISMISSED" ? { inviteCode: null } : {}),
+        ...(status === "NEW" && !c.shortlistedOn ? { shortlistedOn: parisDay() } : {}),
+      },
+      include: { game: { select: { slug: true, name: true } } },
+    });
+    await this.audit.log(actorId, `scouting.${status.toLowerCase()}`, "scout_candidate", id, { from: c.status, note: note ?? null });
+    return this.toDto(updated);
+  }
+
+  /** Lien d'invitation ouvert par l'auteur : de quoi lui montrer de quel clip il s'agit */
+  async invitation(code: string): Promise<ScoutInvitationDto> {
+    const c = await this.prisma.scoutCandidate.findUnique({ where: { inviteCode: code }, include: { game: true } });
+    if (!c || !OPEN.includes(c.status) || c.clipId || !c.game.isActive) throw new NotFoundException("Cette invitation n'est plus valable.");
+    return { game: { id: c.game.id, slug: c.game.slug, name: c.game.name }, title: c.title, url: c.url, source: c.source };
+  }
+
+  /** Avant l'envoi : l'invitation doit être valable et pour le jeu choisi */
+  async assertInvitation(code: string, gameId: string) {
+    const inv = await this.invitation(code).catch(() => {
+      throw new BadRequestException("Cette invitation n'est plus valable. Tu peux quand même proposer ton clip sans elle.");
+    });
+    if (inv.game.id !== gameId) throw new BadRequestException(`Cette invitation concerne un clip de ${inv.game.name}.`);
+  }
+
+  /** Le clip proposé par l'auteur est relié à l'invitation (une seule fois) */
+  async claim(code: string, clipId: string, userId: string) {
+    const r = await this.prisma.scoutCandidate.updateMany({
+      where: { inviteCode: code, clipId: null, status: { in: OPEN } },
+      data: { status: "SUBMITTED", clipId, answeredAt: new Date() },
+    });
+    if (r.count) {
+      const c = await this.prisma.scoutCandidate.findUnique({ where: { inviteCode: code }, select: { id: true } });
+      if (c) await this.audit.log(userId, "scouting.submitted", "scout_candidate", c.id, { clipId });
+    }
+  }
+
+  @Cron("45 4 * * *", { timeZone: "UTC" })
+  async purge() {
+    const before = new Date(Date.now() - RETENTION_DAYS * DAY_MS);
+    await this.prisma.scoutCandidate.deleteMany({ where: { status: { in: ["NEW", "DECLINED", "DISMISSED"] }, updatedAt: { lt: before } } });
+    await this.prisma.scoutRun.deleteMany({ where: { startedAt: { lt: before } } });
+  }
+
+  private async get(id: string): Promise<CandidateWithGame> {
+    const c = await this.prisma.scoutCandidate.findUnique({ where: { id }, include: { game: { select: { slug: true, name: true } } } });
+    if (!c) throw new NotFoundException("Clip introuvable.");
+    return c;
+  }
+
+  private toDto(c: CandidateWithGame): ScoutCandidateDto {
+    return {
+      id: c.id,
+      source: c.source,
+      game: c.game,
+      url: c.url,
+      title: c.title,
+      authorName: c.authorName,
+      authorUrl: c.authorUrl,
+      thumbnailUrl: c.thumbnailUrl,
+      language: c.language,
+      durationSec: c.durationSec,
+      views: c.views,
+      publishedAt: c.publishedAt.toISOString(),
+      rankHint: c.rankHint,
+      shortlistedOn: c.shortlistedOn?.toISOString().slice(0, 10) ?? null,
+      status: c.status,
+      contactedAt: c.contactedAt?.toISOString() ?? null,
+      answeredAt: c.answeredAt?.toISOString() ?? null,
+      clipId: c.clipId,
+      note: c.note,
+    };
+  }
+}

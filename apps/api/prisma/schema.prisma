@@ -282,6 +282,7 @@ model Game {
   rooms       Room[]
   tournaments Tournament[]
   higherLowerRuns HigherLowerRun[]
+  scoutCandidates ScoutCandidate[]
 
   @@map("games")
 }
@@ -422,6 +423,7 @@ model Clip {
   dailies   DailyChallenge[]
   versus    VersusClip[]
   roomRounds RoomRound[]
+  scoutCandidate ScoutCandidate?
 
   @@unique([id, gameId])
   @@index([status, gameId, difficulty])
@@ -1736,4 +1738,79 @@ model PromoConsentProof {
   event PromoConsentEvent @relation(fields: [eventId], references: [id], onDelete: Restrict)
 
   @@map("promo_consent_proofs")
+}
+
+enum ScoutSource {
+  TWITCH
+  REDDIT
+}
+
+/// NEW : trouvé · CONTACTED : demande d'accord envoyée · SUBMITTED : l'auteur a proposé le clip lui-même ·
+/// DECLINED : l'auteur a refusé ou n'a pas répondu · DISMISSED : écarté par l'administration
+enum ScoutStatus {
+  NEW
+  CONTACTED
+  SUBMITTED
+  DECLINED
+  DISMISSED
+}
+
+/// Clip repéré sur Twitch ou Reddit par la recherche quotidienne (API officielles). Ce n'est jamais un clip du jeu :
+/// rien n'est téléchargé ni publié. Il n'entre dans RankSight que si son auteur le propose lui-même avec le lien
+/// d'invitation (accord aux conditions d'utilisation, rang déclaré par lui), puis passe la validation habituelle.
+model ScoutCandidate {
+  id            String      @id @default(uuid(7)) @db.Uuid
+  source        ScoutSource
+  /// Identifiant chez la source (slug du clip Twitch, identifiant du post Reddit)
+  externalId    String      @map("external_id") @db.VarChar(120)
+  gameId        String      @map("game_id") @db.Uuid
+  url           String      @db.VarChar(500)
+  title         String      @db.VarChar(300)
+  /// Auteur à contacter : la chaîne Twitch filmée (pas le spectateur qui a créé le clip), l'auteur du post Reddit
+  authorName    String      @map("author_name") @db.VarChar(100)
+  authorUrl     String      @map("author_url") @db.VarChar(300)
+  thumbnailUrl  String?     @map("thumbnail_url") @db.VarChar(500)
+  language      String?     @db.VarChar(10)
+  durationSec   Float?      @map("duration_sec")
+  /// Vues Twitch ou score Reddit
+  views         Int         @default(0)
+  publishedAt   DateTime    @map("published_at")
+  score         Float       @default(0)
+  /// Rang cité dans le titre (indice seulement : le rang réel est déclaré par l'auteur à l'envoi)
+  rankHint      String?     @map("rank_hint") @db.VarChar(40)
+  /// Jour de la sélection quotidienne où le clip a été retenu (NULL : trouvé mais pas retenu)
+  shortlistedOn DateTime?   @map("shortlisted_on") @db.Date
+  status        ScoutStatus @default(NEW)
+  /// Code du lien d'invitation envoyé à l'auteur (relie son envoi à ce clip)
+  inviteCode    String?     @unique @map("invite_code") @db.VarChar(64)
+  contactedAt   DateTime?   @map("contacted_at")
+  answeredAt    DateTime?   @map("answered_at")
+  /// Clip proposé par l'auteur avec l'invitation
+  clipId        String?     @unique @map("clip_id") @db.Uuid
+  note          String?     @db.VarChar(300)
+  foundAt       DateTime    @default(now()) @map("found_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  game Game  @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  clip Clip? @relation(fields: [clipId], references: [id], onDelete: SetNull)
+
+  @@unique([source, externalId])
+  @@index([status, shortlistedOn])
+  @@map("scout_candidates")
+}
+
+/// Passage de la recherche (quotidien ou lancé depuis l'administration)
+model ScoutRun {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  manual     Boolean   @default(false)
+  startedAt  DateTime  @default(now()) @map("started_at")
+  finishedAt DateTime? @map("finished_at")
+  found      Int       @default(0)
+  added      Int       @default(0)
+  shortlisted Int      @default(0)
+  /// Erreurs par source (ex. « Twitch : clés refusées ») ; NULL si tout s'est bien passé
+  errors     String?   @db.VarChar(1000)
+
+  @@index([startedAt(sort: Desc)])
+  @@map("scout_runs")
 }

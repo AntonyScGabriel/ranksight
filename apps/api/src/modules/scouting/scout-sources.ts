@@ -6,8 +6,6 @@ const TWITCH_AUTH = "https://id.twitch.tv/oauth2/token";
 const TWITCH_API = "https://api.twitch.tv/helix";
 const REDDIT_AUTH = "https://www.reddit.com/api/v1/access_token";
 const REDDIT_API = "https://oauth.reddit.com";
-/** Pages de 100 clips Twitch lues par jeu et par passage */
-const TWITCH_PAGES = 3;
 const TIMEOUT_MS = 15_000;
 
 type Token = { value: string; expiresAt: number };
@@ -40,7 +38,8 @@ export class ScoutSources {
   async twitchClips(gameId: string, since: Date, until: Date): Promise<ScoutFound[]> {
     const clips: TwitchClip[] = [];
     let cursor: string | undefined;
-    for (let page = 0; page < TWITCH_PAGES; page++) {
+    const pages = Math.ceil(env().SCOUTING_MAX_CLIPS / 100);
+    for (let page = 0; page < pages; page++) {
       const q = new URLSearchParams({ game_id: gameId, started_at: since.toISOString(), ended_at: until.toISOString(), first: "100" });
       if (cursor) q.set("after", cursor);
       const res = await this.twitchGet<{ data: TwitchClip[]; pagination?: { cursor?: string } }>(`/clips?${q}`);

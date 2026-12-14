@@ -273,6 +273,8 @@ export const ScoutOverviewDto = z.object({
   sources: z.object({ twitch: z.boolean(), reddit: z.boolean() }),
   dailyEnabled: z.boolean(),
   perGame: z.number().int(),
+  days: z.number().int(),
+  maxClips: z.number().int(),
   lastRun: z
     .object({ startedAt: z.string(), finishedAt: z.string().nullable(), found: z.number(), added: z.number(), shortlisted: z.number(), errors: z.string().nullable(), manual: z.boolean() })
     .nullable(),

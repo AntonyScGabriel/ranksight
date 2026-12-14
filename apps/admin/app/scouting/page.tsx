@@ -116,7 +116,7 @@ export default function ScoutingPage() {
           <p>
             Twitch : <b className={overview.sources.twitch ? "text-success" : "text-muted"}>{overview.sources.twitch ? "configuré" : "non configuré"}</b>
             {" · "}Reddit : <b className={overview.sources.reddit ? "text-success" : "text-muted"}>{overview.sources.reddit ? "configuré" : "non configuré"}</b>
-            {" · "}Recherche automatique : {overview.dailyEnabled ? "chaque jour à 8 h" : "désactivée"} · {overview.perGame} clips par jeu et par jour
+            {" · "}Recherche automatique : {overview.dailyEnabled ? "chaque jour à 8 h" : "désactivée"} · {overview.perGame} clips par jeu et par jour · {overview.maxClips} clips Twitch lus par jeu sur les {overview.days} derniers jours
           </p>
           {overview.lastRun && (
             <p className="text-xs text-muted">

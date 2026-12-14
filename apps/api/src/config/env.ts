@@ -97,6 +97,10 @@ const EnvSchema = z.object({
   /** Écarte les chaînes Twitch qui ont plus d'abonnés que ce nombre (0 = pas de limite) */
   SCOUTING_MAX_FOLLOWERS: z.coerce.number().int().min(0).default(50_000),
   /** Jeux concernés (slugs séparés par des virgules) */
+  /** Jours remontés à chaque recherche (clips Twitch créés pendant cette période) */
+  SCOUTING_DAYS: z.coerce.number().int().min(1).max(60).default(14),
+  /** Clips Twitch lus au plus par jeu et par recherche (pages de 100) */
+  SCOUTING_MAX_CLIPS: z.coerce.number().int().min(100).max(2000).default(1000),
   SCOUTING_GAMES: z.string().default("lol,rocket-league").transform((s) => s.split(",").map((g) => g.trim()).filter(Boolean)),
   // Sécurité
   /** Clé de chiffrement des données sensibles en base (secret 2FA). Vide = dérivée de JWT_REFRESH_SECRET */

@@ -14,10 +14,7 @@ import { REDIS } from "../../redis/redis.module.js";
 import { ScoutSources } from "./scout-sources.js";
 
 const DAY_MS = 86_400_000;
-/** Fenêtre de recherche Twitch : clips créés pendant les 2 derniers jours */
-const TWITCH_WINDOW_MS = 2 * DAY_MS;
-/** Un clip trouvé peut entrer dans une sélection quotidienne pendant 7 jours */
-const SHORTLIST_MAX_AGE_MS = 7 * DAY_MS;
+/* Fenêtre de recherche Twitch et durée pendant laquelle un clip trouvé peut entrer dans une sélection : SCOUTING_DAYS */
 /** Clips non retenus, refusés ou écartés : supprimés après 90 jours (aucune donnée gardée sans raison) */
 const RETENTION_DAYS = 90;
 /** Statuts modifiables à la main ; SUBMITTED ne vient que de l'envoi de l'auteur */
@@ -52,6 +49,8 @@ export class ScoutingService {
       sources: { twitch: this.sources.twitchReady, reddit: this.sources.redditReady },
       dailyEnabled: env().SCOUTING_DAILY,
       perGame: env().SCOUTING_PER_GAME,
+      days: env().SCOUTING_DAYS,
+      maxClips: env().SCOUTING_MAX_CLIPS,
       lastRun: last && {
         startedAt: last.startedAt.toISOString(), finishedAt: last.finishedAt?.toISOString() ?? null,
         found: last.found, added: last.added, shortlisted: last.shortlisted, errors: last.errors, manual: last.manual,
@@ -104,7 +103,7 @@ export class ScoutingService {
         const where = SCOUT_GAME_SOURCES[game.slug as GameSlug];
         const batch: ScoutFound[] = [];
         if (this.sources.twitchReady) {
-          await this.sources.twitchClips(where.twitchGameId, new Date(now.getTime() - TWITCH_WINDOW_MS), now)
+          await this.sources.twitchClips(where.twitchGameId, new Date(now.getTime() - env().SCOUTING_DAYS * DAY_MS), now)
             .then((f) => batch.push(...f), (e: Error) => errors.push(`${game.name} · ${e.message}`));
         }
         if (this.sources.redditReady) {
@@ -165,7 +164,7 @@ export class ScoutingService {
       const already = await this.prisma.scoutCandidate.count({ where: { gameId, shortlistedOn: day } });
       if (already >= perGame) continue;
       const picks = await this.prisma.scoutCandidate.findMany({
-        where: { gameId, status: "NEW", shortlistedOn: null, foundAt: { gte: new Date(Date.now() - SHORTLIST_MAX_AGE_MS) } },
+        where: { gameId, status: "NEW", shortlistedOn: null, foundAt: { gte: new Date(Date.now() - env().SCOUTING_DAYS * DAY_MS) } },
         orderBy: { score: "desc" },
         take: perGame - already,
         select: { id: true },

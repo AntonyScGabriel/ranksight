@@ -2,7 +2,7 @@
 // le clip n'entre dans RankSight que si son auteur le propose lui-même (en attente de validation, jamais accepté
 // d'office) ; invitation utilisable une seule fois et pour le bon jeu ; recherche contre de faux serveurs Twitch et
 // Reddit (filtres, auteur à contacter = chaîne filmée, sélection limitée par jeu, pas de doublon au passage suivant).
-/* global process, URL, Response */
+/* global process, URL, Response, fetch */
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { after, before, test } from "node:test";

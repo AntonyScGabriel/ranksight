@@ -9,6 +9,7 @@ import { ClipRemovalService } from "./clip-removal.service.js";
 import { clipLinkUrl, clipVideo } from "./clip-video.js";
 import { canHostVipGames } from "../shop/vip.js";
 import { PromoService } from "../promo/promo.service.js";
+import { ScoutingService } from "../scouting/scouting.service.js";
 
 /** Nombre maximum de clips en attente de validation par joueur (plus pour les VIP et l'administration). */
 const MAX_PENDING_PER_USER = 25;
@@ -30,6 +31,7 @@ export class SubmissionsService {
     private readonly processing: ClipProcessingService,
     private readonly moderation: ModerationService,
     private readonly promo: PromoService,
+    private readonly scouting: ScoutingService,
   ) {}
 
   async uploadUrl(userId: string, input: UploadUrlInput) {
@@ -54,6 +56,8 @@ export class SubmissionsService {
     if (!link && !(await this.storage.exists(storageKey))) {
       throw new BadRequestException("La vidéo n'a pas été reçue. Réessaie l'envoi.");
     }
+    // Clip repéré par RankSight : l'invitation reçue par l'auteur doit être valable et pour ce jeu
+    if (input.invitation) await this.scouting.assertInvitation(input.invitation, input.gameId);
     if (await this.prisma.clip.findUnique({ where: { storageKey } })) {
       throw new ConflictException(link ? "Ce passage de cette vidéo a déjà été proposé." : "Cette vidéo a déjà été proposée.");
     }
@@ -81,6 +85,7 @@ export class SubmissionsService {
     if (input.promoConsent && !link && this.promo.consentEnabled) {
       clip.promoConsentAt = await this.promo.grant(clip.id, userId);
     }
+    if (input.invitation) await this.scouting.claim(input.invitation, clip.id, userId);
     // Compression en arrière-plan (720p) ; le joueur n'attend pas
     if (!link) void this.processing.enqueue(clip.id);
     return this.toDto(clip);

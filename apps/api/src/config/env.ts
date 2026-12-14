@@ -69,6 +69,28 @@ const EnvSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((v) => v === "true"),
+  // Recherche de clips (administration) : API officielles Twitch et Reddit. Clés vides = source « Non configurée ».
+  /** Application Twitch (dev.twitch.tv/console) : jeton d'application, aucun compte utilisateur */
+  TWITCH_CLIENT_ID: z.string().default(""),
+  TWITCH_CLIENT_SECRET: z.string().default(""),
+  /** Application Reddit de type « script » ou « web » approuvée par Reddit (accès à l'API sur demande) */
+  REDDIT_CLIENT_ID: z.string().default(""),
+  REDDIT_CLIENT_SECRET: z.string().default(""),
+  /** Identification exigée par Reddit, ex. « web:fr.ranksight.recherche:1.0 (by /u/compte) » */
+  REDDIT_USER_AGENT: z.string().default("web:fr.ranksight.recherche:1.0"),
+  /** Recherche automatique chaque matin (8 h, heure de Paris) ; sinon seulement depuis l'administration */
+  SCOUTING_DAILY: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
+  /** Clips retenus par jeu dans la sélection quotidienne */
+  SCOUTING_PER_GAME: z.coerce.number().int().min(1).max(30).default(5),
+  /** Vues Twitch ou score Reddit minimum */
+  SCOUTING_MIN_VIEWS: z.coerce.number().int().min(0).default(30),
+  /** Langues des chaînes Twitch acceptées (codes séparés par des virgules ; vide = toutes) */
+  SCOUTING_LANGUAGES: z.string().default("fr,en").transform((s) => s.split(",").map((l) => l.trim().toLowerCase()).filter(Boolean)),
+  /** Jeux concernés (slugs séparés par des virgules) */
+  SCOUTING_GAMES: z.string().default("lol,rocket-league").transform((s) => s.split(",").map((g) => g.trim()).filter(Boolean)),
   // Sécurité
   /** Clé de chiffrement des données sensibles en base (secret 2FA). Vide = dérivée de JWT_REFRESH_SECRET */
   ENCRYPTION_KEY: z.string().default(""),

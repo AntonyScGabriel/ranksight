@@ -40,6 +40,7 @@ import { TriageModule } from "./modules/triage/triage.module.js";
 import { AnnouncementModule } from "./modules/announcement/announcement.module.js";
 import { SuggestionsModule } from "./modules/suggestions/suggestions.module.js";
 import { PromoModule } from "./modules/promo/promo.module.js";
+import { ScoutingModule } from "./modules/scouting/scouting.module.js";
 import { HealthController } from "./health.controller.js";
 
 @Module({
@@ -79,6 +80,7 @@ import { HealthController } from "./health.controller.js";
     MaintenanceModule,
     SuggestionsModule,
     PromoModule,
+    ScoutingModule,
   ],
   controllers: [HealthController],
   providers: [

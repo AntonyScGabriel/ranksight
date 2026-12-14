@@ -1,0 +1,105 @@
+import { Injectable } from "@nestjs/common";
+import { fromReddit, fromTwitch, type RedditPost, type ScoutFound, type TwitchClip } from "@ranksight/shared";
+import { env } from "../../config/env.js";
+
+const TWITCH_AUTH = "https://id.twitch.tv/oauth2/token";
+const TWITCH_API = "https://api.twitch.tv/helix";
+const REDDIT_AUTH = "https://www.reddit.com/api/v1/access_token";
+const REDDIT_API = "https://oauth.reddit.com";
+/** Pages de 100 clips Twitch lues par jeu et par passage */
+const TWITCH_PAGES = 3;
+const TIMEOUT_MS = 15_000;
+
+type Token = { value: string; expiresAt: number };
+
+export class SourceError extends Error {}
+
+/**
+ * Appels aux API officielles : Twitch Helix (jeton d'application, « Get Clips » et « Get Users ») et Reddit (jeton
+ * d'application, listing « top » d'un subreddit). Lecture seule, aucun téléchargement de vidéo.
+ */
+@Injectable()
+export class ScoutSources {
+  twitch = { clientId: env().TWITCH_CLIENT_ID, clientSecret: env().TWITCH_CLIENT_SECRET };
+  reddit = { clientId: env().REDDIT_CLIENT_ID, clientSecret: env().REDDIT_CLIENT_SECRET, userAgent: env().REDDIT_USER_AGENT };
+  /** Remplaçable dans les tests (faux serveurs Twitch / Reddit) */
+  fetch: typeof fetch = (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+
+  private twitchToken: Token | null = null;
+  private redditToken: Token | null = null;
+
+  get twitchReady() {
+    return !!(this.twitch.clientId && this.twitch.clientSecret);
+  }
+
+  get redditReady() {
+    return !!(this.reddit.clientId && this.reddit.clientSecret);
+  }
+
+  /** Clips Twitch d'un jeu créés pendant la fenêtre donnée, avec l'adresse de la chaîne filmée */
+  async twitchClips(gameId: string, since: Date, until: Date): Promise<ScoutFound[]> {
+    const clips: TwitchClip[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < TWITCH_PAGES; page++) {
+      const q = new URLSearchParams({ game_id: gameId, started_at: since.toISOString(), ended_at: until.toISOString(), first: "100" });
+      if (cursor) q.set("after", cursor);
+      const res = await this.twitchGet<{ data: TwitchClip[]; pagination?: { cursor?: string } }>(`/clips?${q}`);
+      clips.push(...res.data);
+      cursor = res.pagination?.cursor;
+      if (!cursor || !res.data.length) break;
+    }
+    const logins = new Map<string, string>();
+    const ids = [...new Set(clips.map((c) => c.broadcaster_id))];
+    for (let i = 0; i < ids.length; i += 100) {
+      const q = new URLSearchParams();
+      for (const id of ids.slice(i, i + 100)) q.append("id", id);
+      const res = await this.twitchGet<{ data: { id: string; login: string }[] }>(`/users?${q}`);
+      for (const u of res.data) logins.set(u.id, u.login);
+    }
+    return clips.map((c) => fromTwitch(c, logins));
+  }
+
+  /** Meilleurs posts vidéo du jour d'un subreddit */
+  async redditTop(subreddit: string): Promise<ScoutFound[]> {
+    const token = await this.redditAccess();
+    const res = await this.fetch(`${REDDIT_API}/r/${encodeURIComponent(subreddit)}/top?t=day&limit=100&raw_json=1`, {
+      headers: { Authorization: `Bearer ${token}`, "User-Agent": this.reddit.userAgent },
+    });
+    if (res.status === 401) this.redditToken = null;
+    if (!res.ok) throw new SourceError(`Reddit r/${subreddit} : réponse ${res.status}`);
+    const body = (await res.json()) as { data?: { children?: { data: RedditPost }[] } };
+    return (body.data?.children ?? []).map((c) => fromReddit(c.data)).filter((f): f is ScoutFound => !!f);
+  }
+
+  private async twitchGet<T>(path: string): Promise<T> {
+    const token = await this.twitchAccess();
+    const res = await this.fetch(TWITCH_API + path, { headers: { "Client-Id": this.twitch.clientId, Authorization: `Bearer ${token}` } });
+    if (res.status === 401) this.twitchToken = null;
+    if (!res.ok) throw new SourceError(`Twitch : réponse ${res.status}`);
+    return (await res.json()) as T;
+  }
+
+  private async twitchAccess(): Promise<string> {
+    if (this.twitchToken && this.twitchToken.expiresAt > Date.now()) return this.twitchToken.value;
+    const body = new URLSearchParams({ client_id: this.twitch.clientId, client_secret: this.twitch.clientSecret, grant_type: "client_credentials" });
+    const res = await this.fetch(TWITCH_AUTH, { method: "POST", body });
+    if (!res.ok) throw new SourceError(res.status === 400 || res.status === 403 ? "Twitch : clés refusées" : `Twitch : connexion impossible (${res.status})`);
+    const t = (await res.json()) as { access_token: string; expires_in: number };
+    this.twitchToken = { value: t.access_token, expiresAt: Date.now() + (t.expires_in - 300) * 1000 };
+    return t.access_token;
+  }
+
+  private async redditAccess(): Promise<string> {
+    if (this.redditToken && this.redditToken.expiresAt > Date.now()) return this.redditToken.value;
+    const basic = Buffer.from(`${this.reddit.clientId}:${this.reddit.clientSecret}`).toString("base64");
+    const res = await this.fetch(REDDIT_AUTH, {
+      method: "POST",
+      headers: { Authorization: `Basic ${basic}`, "User-Agent": this.reddit.userAgent },
+      body: new URLSearchParams({ grant_type: "client_credentials" }),
+    });
+    if (!res.ok) throw new SourceError(res.status === 401 || res.status === 403 ? "Reddit : clés refusées ou accès à l'API non approuvé" : `Reddit : connexion impossible (${res.status})`);
+    const t = (await res.json()) as { access_token: string; expires_in: number };
+    this.redditToken = { value: t.access_token, expiresAt: Date.now() + (t.expires_in - 300) * 1000 };
+    return t.access_token;
+  }
+}

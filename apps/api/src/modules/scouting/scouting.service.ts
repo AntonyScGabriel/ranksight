@@ -3,8 +3,8 @@ import { BadRequestException, ConflictException, Inject, Injectable, Logger, Not
 import { Cron } from "@nestjs/schedule";
 import type { Redis } from "ioredis";
 import {
-  GAME_SLUGS, SCOUT_GAME_SOURCES, SCOUT_STATUSES, keepFound, rankHint, redditComposeUrl, scoutMessage, scoutScore,
-  type GameSlug, type ScoutCandidateDto, type ScoutFound, type ScoutInvitationDto, type ScoutMessageDto, type ScoutOverviewDto, type ScoutStatus,
+  GAME_SLUGS, SCOUT_GAME_SOURCES, SCOUT_STATUSES, keepFound, rankHint, redditComposeUrl, scoutMessage, scoutScore, tooKnown,
+  type GameSlug, type ScoutCandidateDto, type ScoutExcludeReason, type ScoutExcludedAuthorDto, type ScoutFound, type ScoutInvitationDto, type ScoutMessageDto, type ScoutOverviewDto, type ScoutStatus,
 } from "@ranksight/shared";
 import type { Prisma, ScoutCandidate } from "../../generated/prisma/client.js";
 import { AuditService } from "../../common/audit/audit.module.js";
@@ -96,6 +96,10 @@ export class ScoutingService {
       const slugs = env().SCOUTING_GAMES.filter((s): s is GameSlug => (GAME_SLUGS as readonly string[]).includes(s));
       const games = await this.prisma.game.findMany({ where: { slug: { in: slugs }, isActive: true }, include: { ranks: { select: { tier: true, name: true } } } });
       const now = new Date();
+      const excluded = new Set((await this.prisma.scoutExcludedAuthor.findMany({ select: { source: true, authorKey: true } })).map((a) => `${a.source}:${a.authorKey}`));
+      const known = { excludePartners: env().SCOUTING_EXCLUDE_PARTNERS, maxFollowers: env().SCOUTING_MAX_FOLLOWERS };
+      const followers = new Map<string, number>();
+      let followersAvailable = true;
       for (const game of games) {
         const where = SCOUT_GAME_SOURCES[game.slug as GameSlug];
         const batch: ScoutFound[] = [];
@@ -111,13 +115,31 @@ export class ScoutingService {
         found += batch.length;
         const tiers = [...new Set(game.ranks.flatMap((r) => [r.tier, r.name]))];
         // Seuls les clips de gameplay dont le titre donne le rang sont gardés : rang inconnu ou caméra annoncée = écarté
-        const kept = batch
-          .filter((f) => keepFound(f, filters))
+        let kept = batch
+          .filter((f) => keepFound(f, filters) && !excluded.has(`${f.source}:${f.authorKey}`))
           .map((f) => ({ f, hint: rankHint(f.title, tiers) }))
           .filter((k): k is { f: ScoutFound; hint: string } => !!k.hint);
+        // Créateurs connus écartés : partenaires Twitch et chaînes au-delà du nombre d'abonnés maximum
+        const twitchIds = kept.map((k) => k.f.authorId).filter((id): id is string => !!id && !followers.has(id));
+        if (twitchIds.length && known.maxFollowers > 0 && followersAvailable) {
+          const r = await this.sources.twitchFollowers(twitchIds).catch((e: Error) => {
+            errors.push(e.message);
+            return { totals: new Map<string, number>(), available: true };
+          });
+          for (const [id, n] of r.totals) followers.set(id, n);
+          if (!r.available) {
+            followersAvailable = false;
+            errors.push("Twitch : nombre d'abonnés indisponible, seules les chaînes partenaires sont écartées");
+          }
+        }
+        kept = kept.filter(({ f }) => !tooKnown(f, f.authorId ? followers.get(f.authorId) ?? null : null, known));
         const res = await this.prisma.scoutCandidate.createMany({
           skipDuplicates: true,
-          data: kept.map(({ f, hint }) => ({ ...f, gameId: game.id, rankHint: hint.slice(0, 40), score: scoutScore(f, now) })),
+          data: kept.map(({ f, hint }) => ({
+            source: f.source, externalId: f.externalId, url: f.url, title: f.title, authorName: f.authorName, authorUrl: f.authorUrl,
+            authorKey: f.authorKey, thumbnailUrl: f.thumbnailUrl, language: f.language, durationSec: f.durationSec, views: f.views,
+            publishedAt: f.publishedAt, gameId: game.id, rankHint: hint.slice(0, 40), score: scoutScore(f, now),
+          })),
         });
         added += res.count;
       }
@@ -179,9 +201,13 @@ export class ScoutingService {
   }
 
   /** Suivi à la main : demande envoyée, refus ou absence de réponse, clip écarté, remis à contacter */
-  async setStatus(id: string, status: "NEW" | "CONTACTED" | "DECLINED" | "DISMISSED", note: string | undefined, actorId: string) {
+  async setStatus(id: string, status: "NEW" | "CONTACTED" | "DECLINED" | "DISMISSED", note: string | undefined, actorId: string, excludeAuthor?: ScoutExcludeReason) {
     const c = await this.get(id);
     if (c.status === "SUBMITTED") throw new ConflictException("L'auteur a déjà proposé ce clip : il se gère maintenant dans « Clips ».");
+    if (excludeAuthor) {
+      if (status !== "DISMISSED") throw new BadRequestException("Un auteur s'exclut en écartant son clip.");
+      await this.excludeAuthor(c, excludeAuthor, actorId);
+    }
     const now = new Date();
     const updated = await this.prisma.scoutCandidate.update({
       where: { id },
@@ -198,6 +224,36 @@ export class ScoutingService {
     });
     await this.audit.log(actorId, `scouting.${status.toLowerCase()}`, "scout_candidate", id, { from: c.status, note: note ?? null });
     return this.toDto(updated);
+  }
+
+  /**
+   * Exclut l'auteur pour toujours : ses autres clips en attente de contact sont écartés et ses prochains clips ignorés.
+   * Les demandes déjà envoyées restent valables (l'auteur peut encore répondre).
+   */
+  private async excludeAuthor(c: CandidateWithGame, reason: ScoutExcludeReason, actorId: string) {
+    const authorKey = c.authorKey ?? c.authorUrl.replace(/^.*\//, "").toLowerCase().slice(0, 100);
+    await this.prisma.scoutExcludedAuthor.upsert({
+      where: { source_authorKey: { source: c.source, authorKey } },
+      create: { source: c.source, authorKey, authorName: c.authorName, reason },
+      update: { reason },
+    });
+    await this.prisma.scoutCandidate.updateMany({
+      where: { source: c.source, authorKey, status: "NEW", id: { not: c.id } },
+      data: { status: "DISMISSED", inviteCode: null, note: "Auteur exclu" },
+    });
+    await this.audit.log(actorId, "scouting.author_excluded", "scout_candidate", c.id, { source: c.source, author: c.authorName, reason });
+  }
+
+  async excludedAuthors(): Promise<ScoutExcludedAuthorDto[]> {
+    const rows = await this.prisma.scoutExcludedAuthor.findMany({ orderBy: { createdAt: "desc" }, take: 500 });
+    return rows.map((a) => ({ id: a.id, source: a.source, authorName: a.authorName, authorKey: a.authorKey, reason: a.reason, createdAt: a.createdAt.toISOString() }));
+  }
+
+  async removeExclusion(id: string, actorId: string) {
+    const a = await this.prisma.scoutExcludedAuthor.findUnique({ where: { id } });
+    if (!a) throw new NotFoundException("Auteur introuvable.");
+    await this.prisma.scoutExcludedAuthor.delete({ where: { id } });
+    await this.audit.log(actorId, "scouting.author_included", "scout_excluded_author", id, { source: a.source, author: a.authorName });
   }
 
   /** Lien d'invitation ouvert par l'auteur : de quoi lui montrer de quel clip il s'agit */

@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  GAME_NAMES, GAME_SLUGS, SCOUT_SOURCE_LABEL, SCOUT_STATUSES, SCOUT_STATUS_LABEL,
-  type ScoutCandidateDto, type ScoutMessageDto, type ScoutOverviewDto, type ScoutStatus,
+  GAME_NAMES, GAME_SLUGS, SCOUT_EXCLUDE_REASON_LABEL, SCOUT_SOURCE_LABEL, SCOUT_STATUSES, SCOUT_STATUS_LABEL,
+  type ScoutCandidateDto, type ScoutExcludeReason, type ScoutExcludedAuthorDto, type ScoutMessageDto, type ScoutOverviewDto, type ScoutStatus,
 } from "@ranksight/shared";
 import { adminFetch } from "@/lib/api";
 
@@ -26,10 +26,12 @@ export default function ScoutingPage() {
   const [searching, setSearching] = useState(false);
   const [info, setInfo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [excluded, setExcluded] = useState<ScoutExcludedAuthorDto[]>([]);
 
   const load = useCallback(() => {
     adminFetch<ScoutOverviewDto>("/scouting").then(setOverview, (e: Error) => setError(e.message));
     adminFetch<ScoutCandidateDto[]>(`/scouting/candidates?status=${status}${game ? `&game=${game}` : ""}`).then(setItems, (e: Error) => setError(e.message));
+    adminFetch<ScoutExcludedAuthorDto[]>("/scouting/excluded").then(setExcluded, () => undefined);
   }, [status, game]);
   useEffect(load, [load]);
 
@@ -58,11 +60,20 @@ export default function ScoutingPage() {
     }
   };
 
-  const setCandidateStatus = async (id: string, next: "NEW" | "CONTACTED" | "DECLINED" | "DISMISSED", note = notes[id]?.trim()) => {
+  const setCandidateStatus = async (id: string, next: "NEW" | "CONTACTED" | "DECLINED" | "DISMISSED", note = notes[id]?.trim(), excludeAuthor?: ScoutExcludeReason) => {
     setError(null);
     try {
-      await adminFetch(`/scouting/candidates/${id}/status`, { method: "POST", body: JSON.stringify({ status: next, note: note || undefined }) });
+      await adminFetch(`/scouting/candidates/${id}/status`, { method: "POST", body: JSON.stringify({ status: next, note: note || undefined, excludeAuthor }) });
       if (open?.id === id) setOpen(null);
+      load();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  const include = async (id: string) => {
+    try {
+      await adminFetch(`/scouting/excluded/${id}`, { method: "DELETE" });
       load();
     } catch (e) {
       setError((e as Error).message);
@@ -93,7 +104,8 @@ export default function ScoutingPage() {
         <h1 className="font-display text-2xl font-bold">Recherche de clips</h1>
         <p className="text-sm text-muted">
           Clips de gameplay trouvés sur Twitch et Reddit par leurs API officielles, seulement quand le titre donne le rang (rang inconnu ou caméra
-          annoncée : écartés d&apos;office). Vérifie la vignette : si une caméra apparaît, utilise « Caméra visible ». Rien n&apos;est téléchargé ni publié : pour chaque clip retenu, envoie une
+          annoncée, chaînes partenaires Twitch ou trop suivies : écartés d&apos;office). Vérifie la vignette : « Caméra visible » ou « Créateur connu »
+          écarte le clip et exclut son auteur pour toujours. Rien n&apos;est téléchargé ni publié : pour chaque clip retenu, envoie une
           demande d&apos;accord à son auteur. S&apos;il est d&apos;accord, il propose lui-même son clip avec le lien d&apos;invitation (en indiquant son vrai
           rang), puis le clip passe la validation habituelle. Sans réponse ou en cas de refus, le clip n&apos;est jamais utilisé.
         </p>
@@ -212,7 +224,8 @@ export default function ScoutingPage() {
                   )}
                   {(c.status === "NEW" || c.status === "CONTACTED") && (
                     <>
-                      <button onClick={() => setCandidateStatus(c.id, "DISMISSED", "Caméra visible")} className="btn-ghost !py-1.5 text-xs">Caméra visible</button>
+                      <button onClick={() => setCandidateStatus(c.id, "DISMISSED", "Caméra visible", "CAMERA")} title="Écarte ce clip et tous les clips de cet auteur, pour toujours" className="btn-ghost !py-1.5 text-xs">Caméra visible</button>
+                      <button onClick={() => setCandidateStatus(c.id, "DISMISSED", "Créateur connu", "KNOWN")} title="Écarte ce clip et tous les clips de cet auteur, pour toujours" className="btn-ghost !py-1.5 text-xs">Créateur connu</button>
                       <button onClick={() => setCandidateStatus(c.id, "DISMISSED")} className="btn-ghost !py-1.5 text-xs">Écarter</button>
                     </>
                   )}
@@ -224,6 +237,22 @@ export default function ScoutingPage() {
             </li>
           ))}
         </ul>
+      )}
+
+      {excluded.length > 0 && (
+        <details className="glass p-4 text-sm">
+          <summary className="cursor-pointer font-medium">Auteurs exclus ({excluded.length})</summary>
+          <ul className="mt-3 space-y-1">
+            {excluded.map((a) => (
+              <li key={a.id} className="flex items-center gap-2 text-xs">
+                <span className="flex-1">
+                  {SCOUT_SOURCE_LABEL[a.source]} · {a.authorName} · {SCOUT_EXCLUDE_REASON_LABEL[a.reason]}
+                </span>
+                <button onClick={() => include(a.id)} className="btn-ghost !py-1 text-xs">Retirer de la liste</button>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </div>
   );

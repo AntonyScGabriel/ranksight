@@ -25,9 +25,9 @@ async function insertCandidate(game, overrides = {}) {
   };
   const [row] = await sql(
     `INSERT INTO scout_candidates (id, source, external_id, game_id, url, title, author_name, author_url, language, duration_sec, views,
-       published_at, score, shortlisted_on, updated_at)
-     VALUES (gen_random_uuid(), $1::"ScoutSource", $2, $3, $4, $5, $6, $7, $8, 20, 500, now(), 3, CURRENT_DATE, now()) RETURNING id`,
-    [c.source, c.externalId, game.id, `https://www.reddit.com/r/test/comments/${c.externalId}/`, c.title, c.author, `https://www.reddit.com/user/${c.author}`, c.language],
+       published_at, score, shortlisted_on, updated_at, author_key)
+     VALUES (gen_random_uuid(), $1::"ScoutSource", $2, $3, $4, $5, $6, $7, $8, 20, 500, now(), 3, CURRENT_DATE, now(), $9) RETURNING id`,
+    [c.source, c.externalId, game.id, `https://www.reddit.com/r/test/comments/${c.externalId}/`, c.title, c.author, `https://www.reddit.com/user/${c.author}`, c.language, c.author.toLowerCase()],
   );
   return row.id;
 }
@@ -46,6 +46,7 @@ before(async () => {
 after(async () => {
   await sql("DELETE FROM scout_candidates WHERE external_id LIKE $1", [`test-${tag}-%`]);
   await sql("DELETE FROM scout_runs WHERE started_at >= $1::timestamp", [runsBefore]);
+  await sql("DELETE FROM scout_excluded_authors WHERE author_key LIKE $1", [`%${tag}%`]);
   await sql("DELETE FROM clips WHERE uploader_id = $1", [player.id]);
   await cleanup();
 });
@@ -120,6 +121,25 @@ test("clip écarté : le lien d'invitation ne fonctionne plus ; message en fran�
   assert.equal((await player.s.get("/scouting/invitations/pas-un-code")).status, 400);
 });
 
+test("caméra visible ou créateur connu : l'auteur est exclu, ses autres clips écartés, retrait possible de la liste", async () => {
+  const author = `cam_${tag}`;
+  const first = await insertCandidate(rl, { author });
+  const second = await insertCandidate(rl, { author });
+  assert.equal((await moderator.s.post(`/admin/scouting/candidates/${first}/status`, { status: "DISMISSED", excludeAuthor: "CAMERA" })).status, 403);
+  // Exclure un auteur n'a de sens qu'en écartant son clip
+  assert.equal((await admin.s.post(`/admin/scouting/candidates/${first}/status`, { status: "CONTACTED", excludeAuthor: "CAMERA" })).status, 400);
+  const r = await admin.s.post(`/admin/scouting/candidates/${first}/status`, { status: "DISMISSED", note: "Caméra visible", excludeAuthor: "CAMERA" });
+  assert.equal(r.body.status, "DISMISSED");
+  const [other] = await sql("SELECT status FROM scout_candidates WHERE id = $1", [second]);
+  assert.equal(other.status, "DISMISSED");
+  const list = await admin.s.get("/admin/scouting/excluded");
+  const entry = list.body.find((a) => a.authorKey === author);
+  assert.equal(entry.reason, "CAMERA");
+  assert.equal(entry.source, "REDDIT");
+  assert.equal((await admin.s.del(`/admin/scouting/excluded/${entry.id}`)).status, 204);
+  assert.ok(!(await admin.s.get("/admin/scouting/excluded")).body.some((a) => a.authorKey === author));
+});
+
 test("recherche : API Twitch et Reddit simulées, filtres, chaîne filmée contactée, sélection limitée, aucun doublon", async () => {
   // Sélection du jour : 2 places libres pour LoL, quelle que soit la sélection déjà faite aujourd'hui dans la base de test
   const [{ n: already }] = await sql("SELECT count(*)::int AS n FROM scout_candidates c JOIN games g ON g.id = c.game_id WHERE g.slug = 'lol' AND c.shortlisted_on = CURRENT_DATE");
@@ -144,6 +164,10 @@ test("recherche : API Twitch et Reddit simulées, filtres, chaîne filmée conta
         clip("a", { view_count: 900, title: "Pentakill en Diamond" }), clip("b", { title: "Outplay Gold 2" }), clip("c", { view_count: 100, title: "Iron 4 moment" }),
         clip("sansrang"), clip("cam", { title: "Diamond 1 facecam" }), clip("court", { duration: 3, title: "Gold" }), clip("peu", { view_count: 5, title: "Gold" }),
         clip("de", { language: "de", title: "Gold" }),
+        // Créateurs connus : chaîne partenaire, chaîne très suivie ; auteur exclu par l'administration
+        clip("partenaire", { broadcaster_id: "43", broadcaster_name: "Partenaire", title: "Gold 1 play" }),
+        clip("star", { broadcaster_id: "44", broadcaster_name: "Star", title: "Gold 2 play" }),
+        clip("exclu", { broadcaster_id: "45", broadcaster_name: `Cam${tag}`, title: "Gold 3 play" }),
       ],
       30921: [],
     };
@@ -159,17 +183,24 @@ test("recherche : API Twitch et Reddit simulées, filtres, chaîne filmée conta
       const json = (body) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
       if (url.host === "id.twitch.tv" || url.pathname === "/api/v1/access_token") return json({ access_token: "jeton", expires_in: 3600 });
       if (url.pathname === "/helix/clips") return json({ data: twitchClips[url.searchParams.get("game_id")] ?? [], pagination: {} });
-      if (url.pathname === "/helix/users") return json({ data: [{ id: "42", login: "streamerfr" }] });
+      if (url.pathname === "/helix/users") {
+        const users = { 42: ["streamerfr", "affiliate"], 43: ["partenaire", "partner"], 44: ["star", "affiliate"], 45: [`cam${tag}`, ""] };
+        return json({ data: url.searchParams.getAll("id").map((id) => ({ id, login: users[id][0], broadcaster_type: users[id][1] })) });
+      }
+      if (url.pathname === "/helix/channels/followers") {
+        return json({ total: { 42: 1200, 43: 900, 44: 250_000, 45: 10 }[url.searchParams.get("broadcaster_id")], data: [] });
+      }
       const sub = url.pathname.match(/^\/r\/([^/]+)\/top$/)?.[1];
       if (sub) return json({ data: { children: (reddit[sub] ?? []).map((data) => ({ data })) } });
       return new Response("introuvable", { status: 404 });
     };
 
+    await sql("INSERT INTO scout_excluded_authors (id, source, author_key, author_name, reason) VALUES (gen_random_uuid(), 'TWITCH', $1, $2, 'CAMERA')", [`cam${tag}`, `Cam${tag}`]);
     await scouting.search(true);
     const rows = await sql("SELECT external_id, author_name, author_url, rank_hint, shortlisted_on, status FROM scout_candidates WHERE external_id LIKE $1", [`test-${tag}-%`]);
     const ids = rows.map((r) => r.external_id.replace(`test-${tag}-`, "")).sort();
     // Gardés : rang dans le titre, pas de caméra annoncée, durée 5 à 60 s, au moins 30 vues, langue fr/en, vidéo Reddit hors contenu adulte
-    const named = ["a", "b", "c", "r1", "sansrang", "cam", "court", "peu", "de", "texte", "adulte", "r2"];
+    const named = ["a", "b", "c", "r1", "sansrang", "cam", "court", "peu", "de", "texte", "adulte", "r2", "partenaire", "star", "exclu"];
     assert.deepEqual(ids.filter((i) => named.includes(i)).sort(), ["a", "b", "c", "r1"]);
     const a = rows.find((r) => r.external_id.endsWith("-a"));
     assert.equal(a.author_name, "StreamerFR");
@@ -185,6 +216,7 @@ test("recherche : API Twitch et Reddit simulées, filtres, chaîne filmée conta
     const [{ n }] = await sql("SELECT count(*)::int AS n FROM scout_candidates WHERE external_id LIKE $1", [`test-${tag}-%`]);
     assert.equal(n, rows.length);
     assert.ok(calls.includes("api.twitch.tv/helix/users"));
+    assert.ok(calls.includes("api.twitch.tv/helix/channels/followers"));
 
     // Source en panne : passage terminé, erreur notée
     sources.fetch = async () => new Response("", { status: 503 });

@@ -44,12 +44,46 @@ export type ScoutFound = {
   title: string;
   authorName: string;
   authorUrl: string;
+  /** Identifiant stable de l'auteur, en minuscules (identifiant de connexion Twitch, pseudo Reddit) */
+  authorKey: string;
+  /** Twitch : identifiant de la chaîne et statut (« partner » = chaîne partenaire, souvent connue) */
+  authorId?: string;
+  authorType?: string;
   thumbnailUrl: string | null;
   language: string | null;
   durationSec: number | null;
   views: number;
   publishedAt: Date;
 };
+
+/** Raisons d'exclure définitivement un auteur : caméra sur ses clips, créateur connu, autre */
+export const SCOUT_EXCLUDE_REASONS = ["CAMERA", "KNOWN", "OTHER"] as const;
+export const ScoutExcludeReason = z.enum(SCOUT_EXCLUDE_REASONS);
+export type ScoutExcludeReason = z.infer<typeof ScoutExcludeReason>;
+export const SCOUT_EXCLUDE_REASON_LABEL: Record<ScoutExcludeReason, string> = {
+  CAMERA: "Caméra sur ses clips",
+  KNOWN: "Créateur connu",
+  OTHER: "Autre",
+};
+
+export const ScoutExcludedAuthorDto = z.object({
+  id: z.string().uuid(),
+  source: ScoutSource,
+  authorName: z.string(),
+  authorKey: z.string(),
+  reason: ScoutExcludeReason,
+  createdAt: z.string(),
+});
+export type ScoutExcludedAuthorDto = z.infer<typeof ScoutExcludedAuthorDto>;
+
+/**
+ * Chaîne trop connue pour être contactée : partenaire Twitch (si demandé) ou trop d'abonnés.
+ * `followers` null : nombre inconnu (l'API ne l'a pas donné), seul le statut de partenaire compte alors.
+ */
+export function tooKnown(f: Pick<ScoutFound, "authorType">, followers: number | null, opts: { excludePartners: boolean; maxFollowers: number }): boolean {
+  if (opts.excludePartners && f.authorType === "partner") return true;
+  return opts.maxFollowers > 0 && followers !== null && followers > opts.maxFollowers;
+}
 
 export type ScoutFilters = {
   minViews: number;
@@ -74,8 +108,8 @@ export type RedditPost = {
  * Clip Twitch → candidat. L'auteur à contacter est la chaîne filmée (broadcaster), jamais le spectateur qui a créé le clip.
  * `logins` : identifiant de connexion de chaque chaîne (Helix « Get Users »), pour l'adresse de la chaîne.
  */
-export function fromTwitch(c: TwitchClip, logins: Map<string, string>): ScoutFound {
-  const login = logins.get(c.broadcaster_id) ?? c.broadcaster_name.toLowerCase();
+export function fromTwitch(c: TwitchClip, logins: Map<string, string>, types: Map<string, string> = new Map()): ScoutFound {
+  const login = (logins.get(c.broadcaster_id) ?? c.broadcaster_name).toLowerCase();
   return {
     source: "TWITCH",
     externalId: c.id.slice(0, 120),
@@ -83,6 +117,9 @@ export function fromTwitch(c: TwitchClip, logins: Map<string, string>): ScoutFou
     title: c.title.trim().slice(0, 300) || "(sans titre)",
     authorName: c.broadcaster_name.slice(0, 100),
     authorUrl: `https://www.twitch.tv/${encodeURIComponent(login)}`,
+    authorKey: login.slice(0, 100),
+    authorId: c.broadcaster_id,
+    authorType: types.get(c.broadcaster_id) ?? "",
     thumbnailUrl: c.thumbnail_url || null,
     language: c.language || null,
     durationSec: c.duration,
@@ -103,6 +140,7 @@ export function fromReddit(p: RedditPost): ScoutFound | null {
     title: p.title.trim().slice(0, 300) || "(sans titre)",
     authorName: p.author.slice(0, 100),
     authorUrl: `https://www.reddit.com/user/${encodeURIComponent(p.author)}`,
+    authorKey: p.author.toLowerCase().slice(0, 100),
     thumbnailUrl: p.thumbnail?.startsWith("https://") ? p.thumbnail : null,
     language: null,
     durationSec: typeof duration === "number" ? duration : null,

@@ -1,6 +1,6 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
-import { GAME_SLUGS, ScoutInviteCode, ScoutStatus } from "@ranksight/shared";
+import { GAME_SLUGS, ScoutExcludeReason, ScoutInviteCode, ScoutStatus } from "@ranksight/shared";
 import { z } from "zod";
 import { CurrentUser, type AuthUser } from "../../common/decorators/current-user.decorator.js";
 import { Public } from "../../common/decorators/public.decorator.js";
@@ -12,6 +12,8 @@ const ListQuery = z.object({ status: ScoutStatus.default("NEW"), game: z.enum(GA
 const StatusBody = z.object({
   status: z.enum(["NEW", "CONTACTED", "DECLINED", "DISMISSED"]),
   note: z.string().trim().max(300).optional(),
+  /** Exclure aussi l'auteur pour toujours (avec un clip écarté) */
+  excludeAuthor: ScoutExcludeReason.optional(),
 });
 
 /**
@@ -49,7 +51,18 @@ export class ScoutingAdminController {
   @Post("candidates/:id/status")
   @HttpCode(200)
   status(@CurrentUser() user: AuthUser, @Param("id", ParseUUIDPipe) id: string, @Body(new ZodPipe(StatusBody)) b: z.infer<typeof StatusBody>) {
-    return this.scouting.setStatus(id, b.status, b.note, user.sub);
+    return this.scouting.setStatus(id, b.status, b.note, user.sub, b.excludeAuthor);
+  }
+
+  @Get("excluded")
+  excluded() {
+    return this.scouting.excludedAuthors();
+  }
+
+  @Delete("excluded/:id")
+  @HttpCode(204)
+  include(@CurrentUser() user: AuthUser, @Param("id", ParseUUIDPipe) id: string) {
+    return this.scouting.removeExclusion(id, user.sub);
   }
 }
 

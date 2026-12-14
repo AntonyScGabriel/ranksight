@@ -49,14 +49,36 @@ export class ScoutSources {
       if (!cursor || !res.data.length) break;
     }
     const logins = new Map<string, string>();
+    const types = new Map<string, string>();
     const ids = [...new Set(clips.map((c) => c.broadcaster_id))];
     for (let i = 0; i < ids.length; i += 100) {
       const q = new URLSearchParams();
       for (const id of ids.slice(i, i + 100)) q.append("id", id);
-      const res = await this.twitchGet<{ data: { id: string; login: string }[] }>(`/users?${q}`);
-      for (const u of res.data) logins.set(u.id, u.login);
+      const res = await this.twitchGet<{ data: { id: string; login: string; broadcaster_type: string }[] }>(`/users?${q}`);
+      for (const u of res.data) {
+        logins.set(u.id, u.login);
+        types.set(u.id, u.broadcaster_type);
+      }
     }
-    return clips.map((c) => fromTwitch(c, logins));
+    return clips.map((c) => fromTwitch(c, logins, types));
+  }
+
+  /**
+   * Nombre d'abonnés de chaque chaîne (total seulement, sans la liste). Twitch peut le refuser au jeton d'application :
+   * le nombre est alors inconnu (null) et seul le statut de partenaire sert à écarter les créateurs connus.
+   */
+  async twitchFollowers(broadcasterIds: string[]): Promise<{ totals: Map<string, number>; available: boolean }> {
+    const totals = new Map<string, number>();
+    for (const id of [...new Set(broadcasterIds)]) {
+      try {
+        const res = await this.twitchGet<{ total: number }>(`/channels/followers?${new URLSearchParams({ broadcaster_id: id, first: "1" })}`);
+        if (typeof res.total === "number") totals.set(id, res.total);
+      } catch (e) {
+        if (e instanceof SourceError && /401|403/.test(e.message)) return { totals, available: false };
+        throw e;
+      }
+    }
+    return { totals, available: true };
   }
 
   /** Meilleurs posts vidéo du jour d'un subreddit */

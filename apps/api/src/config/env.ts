@@ -89,6 +89,13 @@ const EnvSchema = z.object({
   SCOUTING_MIN_VIEWS: z.coerce.number().int().min(0).default(30),
   /** Langues des chaînes Twitch acceptées (codes séparés par des virgules ; vide = toutes) */
   SCOUTING_LANGUAGES: z.string().default("fr,en").transform((s) => s.split(",").map((l) => l.trim().toLowerCase()).filter(Boolean)),
+  /** Écarte les chaînes partenaires Twitch (créateurs connus) */
+  SCOUTING_EXCLUDE_PARTNERS: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((v) => v === "true"),
+  /** Écarte les chaînes Twitch qui ont plus d'abonnés que ce nombre (0 = pas de limite) */
+  SCOUTING_MAX_FOLLOWERS: z.coerce.number().int().min(0).default(50_000),
   /** Jeux concernés (slugs séparés par des virgules) */
   SCOUTING_GAMES: z.string().default("lol,rocket-league").transform((s) => s.split(",").map((g) => g.trim()).filter(Boolean)),
   // Sécurité

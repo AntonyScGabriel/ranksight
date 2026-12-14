@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fromReddit, fromTwitch, keepFound, mentionsCamera, rankHint, redditComposeUrl, scoutMessage, scoutScore, type RedditPost, type TwitchClip } from "./scouting.js";
+import { fromReddit, fromTwitch, keepFound, mentionsCamera, rankHint, tooKnown, redditComposeUrl, scoutMessage, scoutScore, type RedditPost, type TwitchClip } from "./scouting.js";
 
 const twitch: TwitchClip = {
   id: "BraveClipSlug-abc", url: "https://clips.twitch.tv/BraveClipSlug-abc", broadcaster_id: "42", broadcaster_name: "StreamerFR",
@@ -97,4 +97,18 @@ test("messagerie Reddit préremplie", () => {
   assert.equal(url.origin + url.pathname, "https://www.reddit.com/message/compose/");
   assert.equal(url.searchParams.get("to"), "rl_player");
   assert.equal(url.searchParams.get("message"), "Hi & thanks\nline 2");
+});
+
+test("créateurs connus : partenaires Twitch et chaînes au-delà du nombre d'abonnés maximum", () => {
+  const f = fromTwitch(twitch, new Map([["42", "StreamerFR"]]), new Map([["42", "partner"]]));
+  assert.equal(f.authorKey, "streamerfr");
+  assert.equal(f.authorType, "partner");
+  const opts = { excludePartners: true, maxFollowers: 50_000 };
+  assert.equal(tooKnown(f, 100, opts), true);
+  assert.equal(tooKnown(f, 100, { ...opts, excludePartners: false }), false);
+  assert.equal(tooKnown({ authorType: "affiliate" }, 80_000, opts), true);
+  assert.equal(tooKnown({ authorType: "affiliate" }, 12_000, opts), false);
+  assert.equal(tooKnown({ authorType: "" }, null, opts), false);
+  assert.equal(tooKnown({ authorType: "" }, 80_000, { ...opts, maxFollowers: 0 }), false);
+  assert.equal(fromReddit(reddit)?.authorKey, "rl_player");
 });

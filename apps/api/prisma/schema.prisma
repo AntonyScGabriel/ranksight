@@ -1769,6 +1769,8 @@ model ScoutCandidate {
   /// Auteur à contacter : la chaîne Twitch filmée (pas le spectateur qui a créé le clip), l'auteur du post Reddit
   authorName    String      @map("author_name") @db.VarChar(100)
   authorUrl     String      @map("author_url") @db.VarChar(300)
+  /// Identifiant de l'auteur en minuscules (connexion Twitch, pseudo Reddit) : sert aux auteurs exclus
+  authorKey     String?     @map("author_key") @db.VarChar(100)
   thumbnailUrl  String?     @map("thumbnail_url") @db.VarChar(500)
   language      String?     @db.VarChar(10)
   durationSec   Float?      @map("duration_sec")
@@ -1796,6 +1798,7 @@ model ScoutCandidate {
 
   @@unique([source, externalId])
   @@index([status, shortlistedOn])
+  @@index([source, authorKey])
   @@map("scout_candidates")
 }
 
@@ -1813,4 +1816,23 @@ model ScoutRun {
 
   @@index([startedAt(sort: Desc)])
   @@map("scout_runs")
+}
+
+enum ScoutExcludeReason {
+  CAMERA
+  KNOWN
+  OTHER
+}
+
+/// Auteur dont les clips ne sont plus jamais proposés (caméra sur ses clips, créateur connu…), retirable par l'administration
+model ScoutExcludedAuthor {
+  id         String             @id @default(uuid(7)) @db.Uuid
+  source     ScoutSource
+  authorKey  String             @map("author_key") @db.VarChar(100)
+  authorName String             @map("author_name") @db.VarChar(100)
+  reason     ScoutExcludeReason
+  createdAt  DateTime           @default(now()) @map("created_at")
+
+  @@unique([source, authorKey])
+  @@map("scout_excluded_authors")
 }

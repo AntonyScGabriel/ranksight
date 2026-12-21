@@ -579,6 +579,20 @@ Le **journal d'audit** est en ajout seulement : un déclencheur PostgreSQL refus
 suppression d'une entrée de moins d'un an (la purge automatique au-delà d'un an reste possible). Les événements qui
 n'étaient pas enregistrés avant cette version (anciens records, anciens temps de réponse) ne sont pas reconstitués.
 
+## Nouveaux joueurs : essai sans compte et parrainage
+
+- **Essai sans compte** (`/essai`, `/essai/<jeu>`) : un visiteur joue les défis du jour d'hier d'un jeu (le dernier jour
+  passé qui en a), sans inscription. Jamais un clip prévu en défi aujourd'hui ou plus tard (sa réponse fuirait) ; rien
+  n'est enregistré (ni réponse, ni score, ni classement). Proposé sur l'accueil et à la place du simple « Connexion
+  requise » des pages de jeu. API publique : `GET /v1/try/:jeu`, `POST /v1/try/answer`.
+- **Parrainage** : chaque joueur a un lien `/r/<pseudo>` (profil, bouton « Partager »). Le visiteur qui ouvre ce lien voit
+  qui l'invite ; le lien est gardé dans son navigateur et relié à son compte dès qu'il est connecté (email, Google ou
+  Discord), dans les 7 jours qui suivent l'inscription, une seule fois, jamais soi-même. Quand le filleul a confirmé son
+  adresse email et donné 10 réponses (dans les 60 jours), il reçoit `REFERRAL_FRIEND_VIP_DAYS` jours de VIP (3) et son
+  parrain `REFERRAL_VIP_DAYS` (7), le parrain au plus `REFERRAL_MAX_PER_MONTH` fois (5) par période de 30 jours. Vérifié
+  toutes les 10 minutes ; une ligne « VIP de parrainage » à 0 € dans « Mes achats », une entrée du journal d'audit et une
+  notification sur le téléphone. Règles dans les CGU (article 5) et la FAQ.
+
 ## Rôles et tri des clips
 
 | Rôle | Accès |

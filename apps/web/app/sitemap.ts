@@ -10,5 +10,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ["/signup", 0.6], ["/contact", 0.3], ["/legal/mentions", 0.1], ["/legal/cgu", 0.1], ["/legal/cgv", 0.1],
     ["/legal/confidentialite", 0.1], ["/legal/cookies", 0.1], ["/legal/suppression-compte", 0.1],
   ];
+  // Essai sans compte : jouable par les visiteurs venus d'un moteur de recherche
+  pages.push(["/essai", 0.8]);
   return pages.map(([path, priority]) => ({ url: `${site}${path}`, changeFrequency: path.startsWith("/legal") ? "yearly" : "daily", priority }));
 }

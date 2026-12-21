@@ -12,6 +12,7 @@ import { AvatarEditor } from "@/components/AvatarEditor";
 import { FlairBadge, TitleText } from "@/components/Flair";
 import { errorMessage } from "@/components/AuthForm";
 import { LoginRequired, Skeleton } from "@/components/States";
+import { ReferralPanel } from "@/components/ReferralPanel";
 
 type GameStat = Awaited<ReturnType<typeof api.myStats>>[number];
 
@@ -168,6 +169,8 @@ export default function ProfilePage() {
             <p className="text-sm text-muted">Aucun clip proposé pour l&apos;instant.</p>
           )}
         </div>
+
+        <ReferralPanel />
 
         <AccountSecurity me={me} />
 

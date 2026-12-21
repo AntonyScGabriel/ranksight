@@ -114,6 +114,11 @@ const EnvSchema = z.object({
   /** Clips Twitch lus au plus par jeu et par recherche (pages de 100) */
   SCOUTING_MAX_CLIPS: z.coerce.number().int().min(100).max(2000).default(1000),
   SCOUTING_GAMES: z.string().default("lol,rocket-league").transform((s) => s.split(",").map((g) => g.trim()).filter(Boolean)),
+  // Parrainage (lien /r/<pseudo>) : jours de VIP pour le parrain et pour le filleul (0 = aucun), parrain récompensé au
+  // plus N fois par période de 30 jours
+  REFERRAL_VIP_DAYS: z.coerce.number().int().min(0).max(90).default(7),
+  REFERRAL_FRIEND_VIP_DAYS: z.coerce.number().int().min(0).max(90).default(3),
+  REFERRAL_MAX_PER_MONTH: z.coerce.number().int().min(0).max(100).default(5),
   // Sécurité
   /** Clé de chiffrement des données sensibles en base (secret 2FA). Vide = dérivée de JWT_REFRESH_SECRET */
   ENCRYPTION_KEY: z.string().default(""),

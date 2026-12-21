@@ -42,7 +42,7 @@ export default function DailyGamePage({ params, searchParams }: { params: Promis
   );
 
   if (state.kind === "loading") return <Skeleton className="aspect-video" />;
-  if (state.kind === "auth") return <LoginRequired next={`/play/daily/${game}${slot ? `?slot=${slot}` : ""}`} />;
+  if (state.kind === "auth") return <LoginRequired next={`/play/daily/${game}${slot ? `?slot=${slot}` : ""}`} trial={`/essai/${game}`} />;
   if (state.kind === "none") return <NoClip action={back} />;
   if (state.kind === "played") {
     return (

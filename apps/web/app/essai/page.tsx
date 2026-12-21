@@ -1,0 +1,33 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { GAME_NAMES, GAME_SLUGS } from "@ranksight/shared";
+
+export const metadata: Metadata = {
+  title: "Essayer sans compte",
+  description: "Joue tout de suite à RankGuess, sans inscription : les défis d'hier de League of Legends, Valorant, Rocket League et CS2.",
+  alternates: { canonical: "/essai" },
+};
+
+/** Essai sans compte : choix du jeu */
+export default function TryIndexPage() {
+  return (
+    <div className="mx-auto max-w-2xl space-y-6 text-center">
+      <p className="hud-label">Sans inscription · rien n&apos;est enregistré</p>
+      <h1 className="font-display text-4xl font-bold">Essaie RankGuess maintenant</h1>
+      <p className="text-muted">
+        Joue les défis d&apos;hier : regarde le clip, devine le rang du joueur, compare-toi aux autres. Pour jouer ceux d&apos;aujourd&apos;hui et
+        garder tes scores, un compte gratuit suffit.
+      </p>
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {GAME_SLUGS.map((g) => (
+          <li key={g}>
+            <Link href={`/essai/${g}`} className="glass block p-5 font-display text-lg font-semibold transition hover:border-violet">
+              {GAME_NAMES[g]} →
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <Link href="/signup" className="btn-ghost inline-flex">Créer mon compte gratuit</Link>
+    </div>
+  );
+}

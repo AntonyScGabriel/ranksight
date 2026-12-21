@@ -13,7 +13,7 @@ import { ErrorPanel, LoginRequired, Skeleton } from "@/components/States";
 import { VipBadge } from "@/components/VipBadge";
 
 const PRODUCT_NAMES: Record<string, string> = {
-  vip_1m: "VIP 1 mois", vip_3m: "VIP 3 mois", vip_12m: "VIP 12 mois", manual: "VIP offert par l'équipe", gift_code: "Code cadeau",
+  vip_1m: "VIP 1 mois", vip_3m: "VIP 3 mois", vip_12m: "VIP 12 mois", manual: "VIP offert par l'équipe", gift_code: "Code cadeau", referral: "VIP de parrainage",
 };
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 const formatDateTime = (iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });

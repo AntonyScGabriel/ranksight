@@ -626,7 +626,7 @@ export const Password = z
 const ClientKind = z.enum(["web", "mobile"]).default("web");
 
 /** Version des CGU et de la politique de confidentialité : la changer redemande l'acceptation à tous les joueurs. */
-export const TERMS_VERSION = "2026-10-07";
+export const TERMS_VERSION = "2026-12-21";
 /** Âge minimum pour s'inscrire (majorité numérique en France pour consentir seul au traitement de ses données) */
 export const MIN_AGE = 15;
 

@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import {
-  CLIP_DURATION_LABEL, CLIP_LINK_PROVIDER_LABEL, CLIP_MAX_SEC, CLIP_MIN_SEC, clipDurationOk, clipEmbedUrl, formatClipClock, parseClipClock, parseClipLink,
+  CLIP_DURATION_LABEL, CLIP_LINK_PROVIDER_LABEL, CLIP_MAX_SEC, CLIP_MIN_SEC, clipDurationOk, clipEmbedUrl, formatClipClock, parseClipClock,
+  parseClipLink, type ClipLink, type ClipLinkProvider,
   GAME_PLATFORMS, InGamePseudo, PLATFORM_LABEL, REGION_LABEL, REGIONS, firstIssue,
   type GameDto, type GameSlug, type Platform, type Region,
 } from "@ranksight/shared";
@@ -12,19 +13,33 @@ const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/v1";
 
 export default function UploadPage() {
   const [games, setGames] = useState<GameDto[]>([]);
-  const [mode, setMode] = useState<"file" | "link">("file");
+  const [mode, setMode] = useState<"file" | "link" | "bulk">("file");
   useEffect(() => { fetch(`${API}/games`).then((r) => r.json()).then(setGames); }, []);
   return (
-    <div className="max-w-xl space-y-4">
+    <div className={`${mode === "bulk" ? "max-w-5xl" : "max-w-xl"} space-y-4`}>
       <div className="inline-flex rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Type de clip">
-        {([["file", "Fichier vidéo"], ["link", "Lien YouTube ou Medal"]] as const).map(([m, label]) => (
+        {([["file", "Fichier vidéo"], ["link", "Lien YouTube ou Medal"], ["bulk", "Plusieurs liens"]] as const).map(([m, label]) => (
           <button key={m} role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className={`rounded-lg px-3 py-1.5 text-sm ${mode === m ? "bg-violet text-white" : "text-muted hover:text-ink"}`}>
             {label}
           </button>
         ))}
       </div>
-      {mode === "file" ? <FileClipForm games={games} /> : <LinkClipForm games={games} />}
+      {mode === "file" ? <FileClipForm games={games} /> : mode === "link" ? <LinkClipForm games={games} /> : <BulkLinkForm games={games} />}
     </div>
+  );
+}
+
+/** Aperçu du lecteur intégré (passage choisi pour YouTube) */
+function LinkPreview({ provider, videoId, startSec, durationSec }: { provider: ClipLinkProvider; videoId: string; startSec: number; durationSec: number }) {
+  return (
+    <iframe
+      key={`${videoId}-${startSec}-${durationSec}`}
+      src={clipEmbedUrl(provider, videoId, startSec, durationSec)}
+      title="Aperçu"
+      allow="autoplay; encrypted-media; fullscreen"
+      referrerPolicy="strict-origin-when-cross-origin"
+      className="aspect-video w-full rounded-xl bg-black"
+    />
   );
 }
 
@@ -47,7 +62,7 @@ function LinkClipForm({ games }: { games: GameDto[] }) {
   const [busy, setBusy] = useState(false);
   const game = games.find((g) => g.id === gameId);
   const parsed = link.trim() ? parseClipLink(link) : null;
-  const startSec = parsed?.provider === "YOUTUBE" ? parseClipClock(start) : 0;
+  const startSec = parsed && parsed.provider === "YOUTUBE" ? parseClipClock(start) : 0;
   const durationSec = Number(duration.replace(",", "."));
   const durationOk = Number.isFinite(durationSec) && durationSec >= CLIP_MIN_SEC && durationSec <= CLIP_MAX_SEC;
   const ready = !!(game && rankId && parsed && startSec !== null && durationOk);
@@ -102,7 +117,7 @@ function LinkClipForm({ games }: { games: GameDto[] }) {
       {link.trim() && !parsed && <p className="text-sm text-danger">Seuls les liens YouTube et Medal sont acceptés.</p>}
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="space-y-1 text-sm"><span className="hud-label">Début (m:ss)</span>
-          <input value={parsed?.provider === "MEDAL" ? "clip entier" : start} onChange={(e) => setStart(e.target.value)} disabled={parsed?.provider === "MEDAL"} className="w-full rounded-lg border border-line bg-surface p-2.5" />
+          <input value={parsed && parsed.provider !== "YOUTUBE" ? "clip entier" : start} onChange={(e) => setStart(e.target.value)} disabled={!!parsed && parsed.provider !== "YOUTUBE"} className="w-full rounded-lg border border-line bg-surface p-2.5" />
         </label>
         <label className="space-y-1 text-sm"><span className="hud-label">Durée (s)</span>
           <input value={duration} onChange={(e) => setDuration(e.target.value)} inputMode="decimal" className="w-full rounded-lg border border-line bg-surface p-2.5" />
@@ -111,11 +126,11 @@ function LinkClipForm({ games }: { games: GameDto[] }) {
           <input type="range" min={1} max={5} value={difficulty} onChange={(e) => setDifficulty(+e.target.value)} className="w-full" />
         </label>
       </div>
-      {!durationOk && <p className="text-sm text-danger">Durée de {CLIP_DURATION_LABEL}{parsed?.provider === "MEDAL" ? " (durée du clip Medal)" : ""}.</p>}
+      {!durationOk && <p className="text-sm text-danger">Durée de {CLIP_DURATION_LABEL}{parsed && parsed.provider !== "YOUTUBE" ? ` (durée du clip ${CLIP_LINK_PROVIDER_LABEL[parsed.provider]})` : ""}.</p>}
       {parsed && startSec !== null && durationOk && (
         <div className="space-y-1">
           <p className="hud-label">Ce que verront les joueurs ({CLIP_LINK_PROVIDER_LABEL[parsed.provider]})</p>
-          <iframe key={`${parsed.videoId}-${startSec}-${durationSec}`} src={clipEmbedUrl(parsed.provider, parsed.videoId, startSec, durationSec)} title="Aperçu" allow="autoplay; encrypted-media; fullscreen" referrerPolicy="strict-origin-when-cross-origin" className="aspect-video w-full rounded-xl bg-black" />
+          <LinkPreview provider={parsed.provider} videoId={parsed.videoId} startSec={startSec} durationSec={durationSec} />
         </div>
       )}
       <input value={inGamePseudo} onChange={(e) => setInGamePseudo(e.target.value)} maxLength={32} placeholder="Pseudo en jeu du joueur filmé (facultatif)" className="w-full rounded-lg border border-line bg-surface p-2.5" />
@@ -126,6 +141,118 @@ function LinkClipForm({ games }: { games: GameDto[] }) {
       </div>
       <button onClick={submit} disabled={!ready || busy} className="btn-primary w-full">{busy ? "Vérification de la vidéo…" : "Publier le clip"}</button>
       {status && <p role="status" className={`text-sm ${status.ok ? "text-success" : "text-danger"}`}>{status.text}</p>}
+    </div>
+  );
+}
+
+type BulkRow = { key: string; link: string; parsed: ClipLink; rankId: string; start: string; duration: string; result?: { ok: boolean; text: string } };
+
+/**
+ * Plusieurs clips à lien d'un coup : les liens collés (un par ligne) deviennent une liste où l'on choisit pour chacun le
+ * rang réel, la durée et, pour YouTube, le début du passage ; chaque clip est ensuite publié comme un ajout par lien
+ * (même vérification : vidéo en ligne, titre qui ne donne pas le rang, passage pas déjà dans le jeu).
+ */
+function BulkLinkForm({ games }: { games: GameDto[] }) {
+  const [gameId, setGameId] = useState("");
+  const [text, setText] = useState("");
+  const [rows, setRows] = useState<BulkRow[]>([]);
+  const [rejected, setRejected] = useState<string[]>([]);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const game = games.find((g) => g.id === gameId);
+
+  const prepare = () => {
+    const seen = new Set(rows.map((r) => r.key));
+    const next: BulkRow[] = [];
+    const bad: string[] = [];
+    for (const line of text.split(/\s+/).map((l) => l.trim()).filter(Boolean)) {
+      const p = parseClipLink(line);
+      if (!p) { bad.push(line); continue; }
+      const key = `${p.provider}:${p.videoId}:${p.startSec ?? 0}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      next.push({ key, link: line, parsed: p, rankId: "", start: formatClipClock(p.startSec ?? 0), duration: "20" });
+    }
+    setRows([...rows, ...next]);
+    setRejected(bad);
+    setText("");
+  };
+
+  const update = (key: string, patch: Partial<BulkRow>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  const valid = (r: BulkRow) => {
+    const d = Number(r.duration.replace(",", "."));
+    const s = r.parsed.provider === "YOUTUBE" ? parseClipClock(r.start) : 0;
+    return !!r.rankId && s !== null && Number.isFinite(d) && d >= CLIP_MIN_SEC && d <= CLIP_MAX_SEC;
+  };
+  const todo = rows.filter((r) => !r.result?.ok);
+
+  const publishAll = async () => {
+    if (!game) return;
+    setBusy(true);
+    for (const r of todo) {
+      if (!valid(r)) { update(r.key, { result: { ok: false, text: "Rang, début ou durée manquant." } }); continue; }
+      try {
+        await adminFetch("/clips/link", {
+          method: "POST",
+          body: JSON.stringify({
+            gameId, rankId: r.rankId, link: r.link, durationSec: Number(r.duration.replace(",", ".")), difficulty: 3,
+            startSec: r.parsed.provider === "YOUTUBE" ? parseClipClock(r.start) ?? 0 : 0,
+          }),
+        });
+        update(r.key, { result: { ok: true, text: "Publié" } });
+      } catch (e) {
+        update(r.key, { result: { ok: false, text: (e as Error).message } });
+      }
+    }
+    setBusy(false);
+  };
+
+  return (
+    <div className="glass space-y-5 p-6">
+      <h1 className="font-display text-2xl font-bold">Ajouter plusieurs clips à partir de liens</h1>
+      <p className="text-sm text-muted">
+        Colle des liens YouTube ou Medal (un par ligne), tous du même jeu, puis indique pour chacun le rang réel et la durée (et le
+        début du passage pour YouTube). Chaque clip est vérifié et publié séparément, comme un ajout par lien ; l&apos;auteur est crédité
+        automatiquement (chaîne YouTube, compte Medal).
+      </p>
+      <select value={gameId} onChange={(e) => { setGameId(e.target.value); setRows((rs) => rs.map((r) => ({ ...r, rankId: "" }))); }} className="w-full rounded-lg border border-line bg-surface p-2.5">
+        <option value="">Choisir un jeu</option>
+        {games.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+      </select>
+      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} placeholder={"https://medal.tv/games/valorant/clips/…\nhttps://www.youtube.com/watch?v=…&t=95"} className="w-full rounded-lg border border-line bg-surface p-2.5 font-mono text-xs" />
+      <button onClick={prepare} disabled={!text.trim()} className="btn-ghost">Ajouter ces liens à la liste</button>
+      {rejected.length > 0 && <p className="text-sm text-danger">Liens non reconnus : {rejected.join(" · ")}</p>}
+
+      {rows.length > 0 && (
+        <div className="space-y-2">
+          {rows.map((r) => (
+            <div key={r.key} className="space-y-2 rounded-lg border border-line p-3">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="rounded bg-surface-2 px-1.5 py-0.5 text-xs">{CLIP_LINK_PROVIDER_LABEL[r.parsed.provider]}</span>
+                <a href={r.link} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate underline">{r.link}</a>
+                <select value={r.rankId} onChange={(e) => update(r.key, { rankId: e.target.value })} disabled={!game || !!r.result?.ok} aria-label="Rang réel" className="rounded-lg border border-line bg-surface p-1.5 text-xs">
+                  <option value="">{game ? "Rang réel" : "Choisis le jeu"}</option>
+                  {game?.ranks.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
+                </select>
+                {r.parsed.provider === "YOUTUBE" && (
+                  <input value={r.start} onChange={(e) => update(r.key, { start: e.target.value })} aria-label="Début (m:ss)" title="Début (m:ss)" className="w-16 rounded-lg border border-line bg-surface p-1.5 text-xs" />
+                )}
+                <input value={r.duration} onChange={(e) => update(r.key, { duration: e.target.value })} inputMode="decimal" aria-label="Durée (s)" title="Durée (s)" className="w-14 rounded-lg border border-line bg-surface p-1.5 text-xs" />
+                <span className="text-xs text-muted">s</span>
+                <button onClick={() => setPreview(preview === r.key ? null : r.key)} className="text-xs underline">{preview === r.key ? "Masquer" : "Aperçu"}</button>
+                {!r.result?.ok && <button onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} className="text-xs text-danger">Retirer</button>}
+              </div>
+              {r.result && <p className={`text-xs ${r.result.ok ? "text-success" : "text-danger"}`}>{r.result.text}</p>}
+              {preview === r.key && (
+                <LinkPreview provider={r.parsed.provider} videoId={r.parsed.videoId} startSec={parseClipClock(r.start) ?? 0} durationSec={Number(r.duration) || 20} />
+              )}
+            </div>
+          ))}
+          <button onClick={publishAll} disabled={!game || busy || !todo.length} className="btn-primary w-full">
+            {busy ? "Publication…" : `Publier ${todo.length} clip${todo.length > 1 ? "s" : ""}`}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

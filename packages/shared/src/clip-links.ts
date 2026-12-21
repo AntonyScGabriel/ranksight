@@ -14,6 +14,9 @@ export type ClipVideoKind = z.infer<typeof ClipVideoKind>;
 
 export type ClipLink = { provider: ClipLinkProvider; videoId: string; startSec: number | null };
 
+/** Filtre « Source » de l'administration : fichier envoyé, lien YouTube, lien Medal */
+export const CLIP_VIDEO_KIND_LABEL: Record<ClipVideoKind, string> = { FILE: "Fichier", YOUTUBE: "YouTube", MEDAL: "Medal" };
+
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
 const MEDAL_ID = /^[A-Za-z0-9_-]{5,40}$/;
 /** Début maximal d'un passage YouTube (12 h) */

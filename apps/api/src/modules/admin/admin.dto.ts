@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CLIP_MAX_BYTES, CLIP_MAX_SEC, CLIP_MIN_SEC, DAILY_PER_GAME, InGamePseudo, Platform, Region } from "@ranksight/shared";
+import { CLIP_LINK_MAX_START_SEC, CLIP_MAX_BYTES, CLIP_MAX_SEC, CLIP_MIN_SEC, DAILY_PER_GAME, ClipLinkProvider, InGamePseudo, Platform, Region } from "@ranksight/shared";
 
 export const UploadUrlBody = z.object({
   contentType: z.enum(["video/mp4", "video/webm"]),
@@ -20,6 +20,29 @@ export const CreateClipBody = z.object({
   region: Region.optional(),
   creatorConsent: z.literal(true, { message: "Le consentement du créateur est obligatoire" }),
 });
+
+/**
+ * Clip ajouté par l'équipe à partir d'un lien YouTube ou Medal public (sans envoi d'un joueur) : lecteur intégré, passage
+ * choisi pour YouTube (début, durée), publié aussitôt, auteur de la vidéo crédité (lu chez le fournisseur si non indiqué)
+ */
+export const CreateLinkClipBody = z.object({
+  gameId: z.string().uuid(),
+  rankId: z.string().uuid(),
+  link: z.string().trim().url("Lien invalide.").max(500),
+  startSec: z.number().int().min(0).max(CLIP_LINK_MAX_START_SEC).optional(),
+  durationSec: z.number().min(CLIP_MIN_SEC).max(CLIP_MAX_SEC),
+  difficulty: z.number().int().min(1).max(5).default(3),
+  inGamePseudo: InGamePseudo.optional(),
+  proofUrl: z.string().url().max(500).optional(),
+  creditName: z.string().trim().min(1).max(100).optional(),
+  creditUrl: z.string().url().max(300).optional(),
+});
+
+/** Filtre « Source » de la liste des clips : fichier, YouTube, Medal, ou clips à lien dont la vidéo n'est plus en ligne */
+export const ClipKindFilter = z.enum(["FILE", "YOUTUBE", "MEDAL", "UNAVAILABLE"]).optional();
+
+/** Vérification ou suppression des clips à lien, d'un seul fournisseur ou des deux */
+export const LinkProviderBody = z.object({ provider: ClipLinkProvider.optional() }).strict().optional();
 
 export const ReviewClipBody = z.discriminatedUnion("decision", [
   z.object({ decision: z.literal("APPROVE"), rankId: z.string().uuid().optional(), difficulty: z.number().int().min(1).max(5).optional() }),

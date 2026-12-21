@@ -52,6 +52,13 @@ export function ResultCard({
           {result.clipPlayer.region && ` · ${REGION_LABEL[result.clipPlayer.region as Region] ?? result.clipPlayer.region}`}
         </p>
       )}
+      {result.clipCredit && (
+        <p className="text-sm text-muted">
+          Vidéo de{" "}
+          <a href={result.clipCredit.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-ink underline">{result.clipCredit.name}</a>
+          {" "}sur {result.clipCredit.provider === "YOUTUBE" ? "YouTube" : "Medal"} ↗
+        </p>
+      )}
 
       <div>
         <p className="hud-label mb-3">Réponses de la communauté</p>

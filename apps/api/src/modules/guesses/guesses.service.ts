@@ -206,6 +206,7 @@ export class GuessesService {
       vipBoost,
       communityDistribution: await this.distribution(clip.id),
       clipPlayer: clip.inGamePseudo ? { inGamePseudo: clip.inGamePseudo, platform: clip.platform, region: clip.region } : null,
+      clipCredit: clip.creditName && clip.creditUrl && clip.linkProvider ? { name: clip.creditName, url: clip.creditUrl, provider: clip.linkProvider } : null,
       unlockedAchievements,
       unlockedRewards,
       run: result.run ?? undefined,

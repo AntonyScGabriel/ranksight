@@ -141,7 +141,8 @@ export class ClipsService {
     const date = todayUtc();
     const where = { date_gameId_slot: { date, gameId, slot } };
     const existing = await this.prisma.dailyChallenge.findUnique({ where, include: { clip: { include: clipInclude } } });
-    if (existing && existing.clip.status === "APPROVED" && !existing.clip.deletedAt) return existing;
+    // Clip retiré par l'équipe ou vidéo devenue indisponible chez YouTube / Medal : remplacé (voir plus bas)
+    if (existing && existing.clip.status === "APPROVED" && !existing.clip.deletedAt && !existing.clip.linkUnavailableAt) return existing;
 
     const usedToday = (await this.prisma.dailyChallenge.findMany({ where: { date, gameId, slot: { not: slot } }, select: { clipId: true } })).map((d) => d.clipId);
     const candidates = { ...playable(), gameId, id: { notIn: usedToday } };

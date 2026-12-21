@@ -2,16 +2,20 @@ import { z } from "zod";
 import { CLIP_MAX_SEC, CLIP_MIN_SEC, type GameSlug } from "./schemas.js";
 
 /**
- * Recherche de clips sur Twitch et Reddit, par leurs API officielles uniquement (Medal n'a pas d'API publique et ses
- * conditions interdisent la collecte automatique). Un clip repéré n'est jamais repris tel quel : son auteur reçoit une
- * demande d'accord avec un lien d'invitation, et seul un clip qu'il propose lui-même entre dans RankSight.
+ * Recherche de clips sur Twitch, Reddit et YouTube, par leurs API officielles uniquement (Medal n'a pas d'API publique et
+ * ses conditions interdisent la collecte automatique). Rien n'est jamais téléchargé.
+ * - Twitch et Reddit : l'auteur reçoit une demande d'accord avec un lien d'invitation, et seul un clip qu'il propose
+ *   lui-même entre dans RankSight.
+ * - YouTube : vidéos publiques et intégrables où le joueur demande de deviner son rang (« guess my rank »), rang dévoilé
+ *   dans la vidéo. L'administration peut les ajouter directement : la vidéo est lue avec le lecteur intégré de YouTube
+ *   (passage choisi, comme un clip proposé par un lien) et son auteur est crédité après la réponse des joueurs.
  */
 
-export const SCOUT_SOURCES = ["TWITCH", "REDDIT"] as const;
+export const SCOUT_SOURCES = ["TWITCH", "REDDIT", "YOUTUBE"] as const;
 export const ScoutSource = z.enum(SCOUT_SOURCES);
 export type ScoutSource = z.infer<typeof ScoutSource>;
 
-export const SCOUT_STATUSES = ["NEW", "CONTACTED", "SUBMITTED", "DECLINED", "DISMISSED"] as const;
+export const SCOUT_STATUSES = ["NEW", "CONTACTED", "SUBMITTED", "IMPORTED", "DECLINED", "DISMISSED"] as const;
 export const ScoutStatus = z.enum(SCOUT_STATUSES);
 export type ScoutStatus = z.infer<typeof ScoutStatus>;
 
@@ -19,19 +23,23 @@ export const SCOUT_STATUS_LABEL: Record<ScoutStatus, string> = {
   NEW: "À contacter",
   CONTACTED: "Demande envoyée",
   SUBMITTED: "Proposé par l'auteur",
+  IMPORTED: "Ajouté directement",
   DECLINED: "Refusé / sans réponse",
   DISMISSED: "Écarté",
 };
 
-export const SCOUT_SOURCE_LABEL: Record<ScoutSource, string> = { TWITCH: "Twitch", REDDIT: "Reddit" };
+export const SCOUT_SOURCE_LABEL: Record<ScoutSource, string> = { TWITCH: "Twitch", REDDIT: "Reddit", YOUTUBE: "YouTube" };
 
-/** Où chercher pour chaque jeu : catégorie Twitch (identifiant Helix) et subreddits */
-export const SCOUT_GAME_SOURCES: Record<GameSlug, { twitchGameId: string; subreddits: string[] }> = {
-  lol: { twitchGameId: "21779", subreddits: ["leagueoflegends"] },
-  "rocket-league": { twitchGameId: "30921", subreddits: ["RocketLeague"] },
-  valorant: { twitchGameId: "516575", subreddits: ["VALORANT"] },
-  cs2: { twitchGameId: "32399", subreddits: ["GlobalOffensive"] },
+/** Où chercher pour chaque jeu : catégorie Twitch (identifiant Helix), subreddits et recherches YouTube */
+export const SCOUT_GAME_SOURCES: Record<GameSlug, { twitchGameId: string; subreddits: string[]; youtubeQueries: string[] }> = {
+  lol: { twitchGameId: "21779", subreddits: ["leagueoflegends"], youtubeQueries: ["guess my rank league of legends", "guess my elo lol", "devine mon elo lol"] },
+  "rocket-league": { twitchGameId: "30921", subreddits: ["RocketLeague"], youtubeQueries: ["guess my rank rocket league", "devine mon rang rocket league"] },
+  valorant: { twitchGameId: "516575", subreddits: ["VALORANT"], youtubeQueries: ["guess my rank valorant", "devine mon rang valorant"] },
+  cs2: { twitchGameId: "32399", subreddits: ["GlobalOffensive"], youtubeQueries: ["guess my rank cs2", "guess my premier rating cs2"] },
 };
+
+/** Vidéo YouTube trouvée : jusqu'à 3 minutes (format court) ; l'administration choisit un passage de 5 s à 1 min */
+export const SCOUT_YOUTUBE_MAX_SEC = 180;
 
 /** Code du lien d'invitation (base64url, 24 octets aléatoires) */
 export const ScoutInviteCode = z.string().regex(/^[A-Za-z0-9_-]{32}$/, "Invitation invalide.");
@@ -44,7 +52,7 @@ export type ScoutFound = {
   title: string;
   authorName: string;
   authorUrl: string;
-  /** Identifiant stable de l'auteur, en minuscules (identifiant de connexion Twitch, pseudo Reddit) */
+  /** Identifiant stable de l'auteur (identifiant de connexion Twitch et pseudo Reddit en minuscules, chaîne YouTube) */
   authorKey: string;
   /** Twitch : identifiant de la chaîne et statut (« partner » = chaîne partenaire, souvent connue) */
   authorId?: string;
@@ -104,6 +112,57 @@ export type RedditPost = {
   media?: { reddit_video?: { duration?: number } } | null;
 };
 
+/** Vidéo YouTube (Data API v3 « videos.list », parties snippet, contentDetails, statistics, status), champs utilisés */
+export type YouTubeVideo = {
+  id: string;
+  snippet: {
+    title: string; channelId: string; channelTitle: string; publishedAt: string; liveBroadcastContent?: string;
+    defaultAudioLanguage?: string; defaultLanguage?: string; thumbnails?: Record<string, { url: string } | undefined>;
+  };
+  contentDetails: { duration: string };
+  statistics?: { viewCount?: string };
+  status?: { embeddable?: boolean; privacyStatus?: string; madeForKids?: boolean };
+};
+
+/** Durée ISO 8601 de YouTube (« PT1M5S », « PT45S », « P0D ») → secondes ; null si illisible */
+export function isoDurationSec(d: string): number | null {
+  const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/.exec(d);
+  if (!m) return null;
+  return Number(m[1] ?? 0) * 86_400 + Number(m[2] ?? 0) * 3600 + Number(m[3] ?? 0) * 60 + Number(m[4] ?? 0);
+}
+
+/**
+ * Le titre demande de deviner le rang du joueur (« guess my rank », « devine mon elo », « what rank am I »…) : le rang est
+ * alors dévoilé dans la vidéo (fin, description ou commentaire épinglé) et n'apparaît pas dans le titre.
+ */
+const GUESS_WORDS = /\b(guess (my|the|his|her|their) (rank|elo|rating|premier)|guess (the )?rank|devine(z)? (mon|le|son) (rang|elo|niveau)|quel (est )?(mon|son) (rang|elo)|what (rank|elo) (am i|is (he|she|this))|what s my (rank|elo)|rank guess(ing|er)?)\b/;
+
+export function asksForRank(title: string): boolean {
+  return GUESS_WORDS.test(fold(title).replace(/[^a-z0-9]+/g, " "));
+}
+
+/** Vidéo YouTube → candidat ; null si elle n'est pas publique, pas intégrable, en direct ou destinée aux enfants */
+export function fromYouTube(v: YouTubeVideo): ScoutFound | null {
+  if (v.status && (v.status.embeddable === false || (v.status.privacyStatus && v.status.privacyStatus !== "public") || v.status.madeForKids)) return null;
+  if (v.snippet.liveBroadcastContent && v.snippet.liveBroadcastContent !== "none") return null;
+  const t = v.snippet.thumbnails ?? {};
+  const lang = v.snippet.defaultAudioLanguage ?? v.snippet.defaultLanguage ?? null;
+  return {
+    source: "YOUTUBE",
+    externalId: v.id.slice(0, 120),
+    url: `https://www.youtube.com/watch?v=${v.id}`,
+    title: v.snippet.title.trim().slice(0, 300) || "(sans titre)",
+    authorName: v.snippet.channelTitle.slice(0, 100) || "Chaîne YouTube",
+    authorUrl: `https://www.youtube.com/channel/${encodeURIComponent(v.snippet.channelId)}`,
+    authorKey: v.snippet.channelId.slice(0, 100),
+    thumbnailUrl: (t.medium ?? t.high ?? t.default)?.url ?? null,
+    language: lang ? lang.toLowerCase() : null,
+    durationSec: isoDurationSec(v.contentDetails.duration),
+    views: Number(v.statistics?.viewCount ?? 0) || 0,
+    publishedAt: new Date(v.snippet.publishedAt),
+  };
+}
+
 /**
  * Clip Twitch → candidat. L'auteur à contacter est la chaîne filmée (broadcaster), jamais le spectateur qui a créé le clip.
  * `logins` : identifiant de connexion de chaque chaîne (Helix « Get Users »), pour l'adresse de la chaîne.
@@ -159,10 +218,14 @@ export function mentionsCamera(title: string): boolean {
   return CAMERA_WORDS.test(fold(title).replace(/[^a-z0-9]+/g, " "));
 }
 
-/** Garde les clips jouables dans RankSight (durée 5 à 60 s), assez vus, dans une langue acceptée et sans caméra annoncée */
+/**
+ * Garde les clips jouables dans RankSight (durée 5 à 60 s ; vidéo YouTube jusqu'à 3 min, dont un passage sera choisi),
+ * assez vus, dans une langue acceptée et sans caméra annoncée
+ */
 export function keepFound(f: ScoutFound, filters: ScoutFilters): boolean {
   if (mentionsCamera(f.title)) return false;
-  if (f.durationSec === null || f.durationSec < CLIP_MIN_SEC || f.durationSec > CLIP_MAX_SEC) return false;
+  const max = f.source === "YOUTUBE" ? SCOUT_YOUTUBE_MAX_SEC : CLIP_MAX_SEC;
+  if (f.durationSec === null || f.durationSec < CLIP_MIN_SEC || f.durationSec > max) return false;
   if (f.views < filters.minViews) return false;
   if (filters.languages.length && f.language && !filters.languages.includes(f.language.toLowerCase().slice(0, 2))) return false;
   return true;
@@ -260,6 +323,8 @@ export const ScoutCandidateDto = z.object({
   views: z.number().int(),
   publishedAt: z.string(),
   rankHint: z.string().nullable(),
+  /** Vidéo YouTube publique : ajout direct possible (lecteur intégré, passage choisi, auteur crédité) */
+  importable: z.boolean(),
   shortlistedOn: z.string().nullable(),
   status: ScoutStatus,
   contactedAt: z.string().nullable(),
@@ -270,7 +335,7 @@ export const ScoutCandidateDto = z.object({
 export type ScoutCandidateDto = z.infer<typeof ScoutCandidateDto>;
 
 export const ScoutOverviewDto = z.object({
-  sources: z.object({ twitch: z.boolean(), reddit: z.boolean() }),
+  sources: z.object({ twitch: z.boolean(), reddit: z.boolean(), youtube: z.boolean() }),
   dailyEnabled: z.boolean(),
   perGame: z.number().int(),
   days: z.number().int(),
@@ -301,3 +366,16 @@ export const ScoutInvitationDto = z.object({
   source: ScoutSource,
 });
 export type ScoutInvitationDto = z.infer<typeof ScoutInvitationDto>;
+
+/**
+ * Ajout direct d'une vidéo YouTube repérée : rang vérifié dans la vidéo par l'administration, passage joué (début et
+ * durée de 5 s à 1 min), difficulté et pseudo en jeu facultatif
+ */
+export const ScoutImportInput = z.object({
+  rankId: z.string().uuid(),
+  startSec: z.number().int().min(0).max(SCOUT_YOUTUBE_MAX_SEC),
+  durationSec: z.number().min(CLIP_MIN_SEC).max(CLIP_MAX_SEC),
+  difficulty: z.number().int().min(1).max(5).default(3),
+  inGamePseudo: z.string().trim().min(1).max(32).optional(),
+});
+export type ScoutImportInput = z.infer<typeof ScoutImportInput>;

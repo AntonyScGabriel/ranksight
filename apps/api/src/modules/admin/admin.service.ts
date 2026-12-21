@@ -10,17 +10,28 @@ import { AchievementEngine } from "../achievements/achievement-engine.service.js
 import { ClipRemovalService } from "../clips/clip-removal.service.js";
 import { ClipsService, todayUtc } from "../clips/clips.service.js";
 import { ClipProcessingService } from "../clips/clip-processing.service.js";
+import { ClipLinkCheckService } from "../clips/clip-link-check.service.js";
+import { LinkClipsService } from "../clips/link-clips.service.js";
 import { UsersService } from "../users/users.module.js";
 import { TokenService } from "../auth/token.service.js";
 import { vipStatus } from "../shop/vip.js";
 import { LeaderboardsService } from "../leaderboards/leaderboards.service.js";
 import { CosmeticsService } from "../cosmetics/cosmetics.service.js";
 import { PushService } from "../notifications/notifications.module.js";
-import type { ClipStatus, Prisma, ReportStatus } from "../../generated/prisma/client.js";
+import type { ClipLinkProvider, ClipStatus, Prisma, ReportStatus } from "../../generated/prisma/client.js";
 import type {
-  AchievementBody, CreateClipBody, ResolveReportBody, ReviewClipBody, ScheduleDailyBody, UpdateUserBody,
+  AchievementBody, ClipKindFilter, CreateClipBody, CreateLinkClipBody, ResolveReportBody, ReviewClipBody, ScheduleDailyBody, UpdateUserBody,
 } from "./admin.dto.js";
-import { DAILY_PER_GAME, ROOM_DEFAULT_ROUNDS, ROOM_MODES, modeSettings, pseudoKey, roomClipsNeeded } from "@ranksight/shared";
+import { DAILY_PER_GAME, ROOM_DEFAULT_ROUNDS, ROOM_MODES, modeSettings, parseClipLink, pseudoKey, roomClipsNeeded } from "@ranksight/shared";
+
+type ClipKind = NonNullable<z.infer<typeof ClipKindFilter>>;
+/** Filtre « Source » : fichier envoyé, lien YouTube, lien Medal, vidéo d'un lien plus en ligne */
+const KIND_WHERE: Record<ClipKind, Prisma.ClipWhereInput> = {
+  FILE: { linkProvider: null },
+  YOUTUBE: { linkProvider: "YOUTUBE" },
+  MEDAL: { linkProvider: "MEDAL" },
+  UNAVAILABLE: { linkProvider: { not: null }, linkUnavailableAt: { not: null } },
+};
 
 const PAGE = 25;
 const paginate = (page: number) => ({ take: PAGE, skip: (Math.max(page, 1) - 1) * PAGE });
@@ -41,6 +52,8 @@ export class AdminService {
     private readonly leaderboards: LeaderboardsService,
     private readonly cosmetics: CosmeticsService,
     private readonly push: PushService,
+    private readonly linkCheck: ClipLinkCheckService,
+    private readonly linkClips: LinkClipsService,
   ) {}
 
   async overview() {
@@ -62,6 +75,8 @@ export class AdminService {
       this.prisma.clip.count({ where: { status: "PENDING_REVIEW", deletedAt: null, triageDecision: { not: null } } }),
       this.prisma.suggestion.count({ where: { status: "NEW" } }),
     ]);
+    // Clips à lien dont la vidéo n'est plus en ligne chez YouTube / Medal : à supprimer
+    const unavailableLinks = await this.prisma.clip.count({ where: { deletedAt: null, ...KIND_WHERE.UNAVAILABLE } });
     return {
       users, dau, guesses24h, openReports, premium,
       conversionRate: users ? premium / users : 0,
@@ -70,6 +85,7 @@ export class AdminService {
       triaged,
       /** Suggestions de joueurs pas encore traitées */
       newSuggestions,
+      unavailableLinks,
       /**
        * Par jeu : clips acceptés disponibles, modes dont les salons gratuits par défaut peuvent se jouer sur ce jeu (assez
        * de clips pour une partie aux réglages par défaut), salles d'attente par défaut ouvertes sur ce jeu
@@ -114,7 +130,47 @@ export class AdminService {
    * TODAY (défis du jour en cours), SCHEDULED (planifiés pour les jours suivants),
    * AVAILABLE (acceptés et jamais passés en défi : candidats pour les prochains tirages).
    */
-  async listClips(status: string, page: number, game?: string) {
+  /** Clip publié directement à partir d'un lien YouTube ou Medal public */
+  async createLinkClip(actorId: string, b: z.infer<typeof CreateLinkClipBody>) {
+    const link = parseClipLink(b.link);
+    if (!link) throw new BadRequestException("Seuls les liens YouTube et Medal sont acceptés.");
+    return this.linkClips.create(actorId, {
+      gameId: b.gameId, rankId: b.rankId, provider: link.provider, videoId: link.videoId, startSec: b.startSec ?? link.startSec ?? 0,
+      durationSec: b.durationSec, difficulty: b.difficulty, inGamePseudo: b.inGamePseudo, proofUrl: b.proofUrl, creditName: b.creditName, creditUrl: b.creditUrl,
+    });
+  }
+
+  /** Vérifie maintenant toutes les vidéos des clips à lien (ou d'un seul fournisseur) */
+  async checkLinks(actorId: string, provider?: ClipLinkProvider) {
+    let report;
+    try {
+      report = await this.linkCheck.checkAll(true, provider);
+    } catch (e) {
+      throw new BadRequestException((e as Error).message);
+    }
+    await this.audit.log(actorId, "clips.check_links", "clip", provider ?? "all", { ...report });
+    return report;
+  }
+
+  /**
+   * Supprime d'un coup les clips dont la vidéo n'est plus en ligne (même règle que la suppression d'un clip : un défi du
+   * jour est remplacé, les points déjà gagnés restent)
+   */
+  async deleteUnavailable(actorId: string, provider?: ClipLinkProvider) {
+    const rows = await this.prisma.clip.findMany({
+      where: { deletedAt: null, ...KIND_WHERE.UNAVAILABLE, ...(provider ? { linkProvider: provider } : {}) },
+      select: { id: true },
+      take: 500,
+    });
+    let deleted = 0;
+    for (const r of rows) {
+      if ((await this.removal.remove(r.id)) !== "missing") deleted++;
+    }
+    await this.audit.log(actorId, "clips.delete_unavailable", "clip", provider ?? "all", { deleted });
+    return { deleted };
+  }
+
+  async listClips(status: string, page: number, game?: string, kind?: ClipKind) {
     const today = todayUtc();
     const view: Record<string, Prisma.ClipWhereInput> = {
       ALL: {},
@@ -125,11 +181,16 @@ export class AdminService {
       TRIAGED: { status: "PENDING_REVIEW", triageDecision: { not: null } },
       UNTRIAGED: { status: "PENDING_REVIEW", triageDecision: null },
     };
-    const where: Prisma.ClipWhereInput = {
+    const base: Prisma.ClipWhereInput = {
       deletedAt: null,
       game: { isActive: true, ...(game ? { slug: game } : {}) },
       ...(view[status] ?? { status: status as ClipStatus }),
     };
+    const where: Prisma.ClipWhereInput = kind ? { AND: [base, KIND_WHERE[kind]] } : base;
+    // Nombre de clips de la liste par source (filtre « Source »)
+    const kinds = Object.fromEntries(
+      await Promise.all((Object.keys(KIND_WHERE) as ClipKind[]).map(async (k) => [k, await this.prisma.clip.count({ where: { AND: [base, KIND_WHERE[k]] } })] as const)),
+    ) as Record<ClipKind, number>;
     const [rows, total] = await Promise.all([
       this.prisma.clip.findMany({
         where,
@@ -162,7 +223,7 @@ export class AdminService {
         past: dailies.filter((d) => d.date < today).map((d) => day(d.date)),
       },
     }));
-    return { items, total, page, pageSize: PAGE };
+    return { items, total, page, pageSize: PAGE, kinds };
   }
 
   // ---------- Stockage ----------

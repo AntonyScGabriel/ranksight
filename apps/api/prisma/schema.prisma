@@ -361,6 +361,13 @@ model Clip {
   linkVideoId     String?    @map("link_video_id") @db.VarChar(64)
   /// Début du passage joué dans la vidéo YouTube (secondes) ; la fin est début + durationSec
   linkStartSec    Int?       @map("link_start_sec")
+  /// Dernière vérification que la vidéo est toujours en ligne et intégrable chez YouTube / Medal (clip à lien)
+  linkCheckedAt     DateTime? @map("link_checked_at")
+  /// Vidéo supprimée, privée ou plus intégrable chez le fournisseur : le clip n'est plus tiré dans les parties
+  linkUnavailableAt DateTime? @map("link_unavailable_at")
+  /// Clip à lien importé directement par l'équipe : auteur de la vidéo d'origine, crédité après la réponse des joueurs
+  creditName      String?    @map("credit_name") @db.VarChar(100)
+  creditUrl       String?    @map("credit_url") @db.VarChar(300)
   hlsKey          String?    @map("hls_key")
   posterKey       String?    @map("poster_key")
   durationSec     Float      @map("duration_sec")
@@ -430,6 +437,7 @@ model Clip {
   @@index([status, createdAt])
   @@index([uploaderId, createdAt(sort: Desc)])
   @@index([triagedById])
+  @@index([linkProvider, linkCheckedAt])
   @@map("clips")
 }
 
@@ -1743,21 +1751,25 @@ model PromoConsentProof {
 enum ScoutSource {
   TWITCH
   REDDIT
+  YOUTUBE
 }
 
 /// NEW : trouvé · CONTACTED : demande d'accord envoyée · SUBMITTED : l'auteur a proposé le clip lui-même ·
-/// DECLINED : l'auteur a refusé ou n'a pas répondu · DISMISSED : écarté par l'administration
+/// DECLINED : l'auteur a refusé ou n'a pas répondu · DISMISSED : écarté par l'administration ·
+/// IMPORTED : vidéo YouTube publique ajoutée directement par l'administration (lecteur intégré, auteur crédité)
 enum ScoutStatus {
   NEW
   CONTACTED
   SUBMITTED
   DECLINED
   DISMISSED
+  IMPORTED
 }
 
-/// Clip repéré sur Twitch ou Reddit par la recherche quotidienne (API officielles). Ce n'est jamais un clip du jeu :
-/// rien n'est téléchargé ni publié. Il n'entre dans RankSight que si son auteur le propose lui-même avec le lien
-/// d'invitation (accord aux conditions d'utilisation, rang déclaré par lui), puis passe la validation habituelle.
+/// Clip repéré sur Twitch, Reddit ou YouTube par la recherche quotidienne (API officielles). Rien n'est téléchargé.
+/// Twitch / Reddit : il n'entre dans RankSight que si son auteur le propose lui-même avec le lien d'invitation.
+/// YouTube : vidéo publique et intégrable, que l'administration peut aussi ajouter directement (lecteur intégré YouTube,
+/// passage choisi, rang vérifié dans la vidéo, auteur crédité).
 model ScoutCandidate {
   id            String      @id @default(uuid(7)) @db.Uuid
   source        ScoutSource

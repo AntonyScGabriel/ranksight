@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
-import { GAME_SLUGS, ScoutExcludeReason, ScoutInviteCode, ScoutStatus } from "@ranksight/shared";
+import { GAME_SLUGS, ScoutExcludeReason, ScoutImportInput, ScoutInviteCode, ScoutStatus } from "@ranksight/shared";
 import { z } from "zod";
 import { CurrentUser, type AuthUser } from "../../common/decorators/current-user.decorator.js";
 import { Public } from "../../common/decorators/public.decorator.js";
@@ -17,8 +17,9 @@ const StatusBody = z.object({
 });
 
 /**
- * Recherche de clips sur Twitch et Reddit (administrateurs) : sélection quotidienne, demande d'accord à l'auteur avec un
- * lien d'invitation, suivi des réponses. Rien n'est repris sans que l'auteur propose lui-même son clip.
+ * Recherche de clips sur Twitch, Reddit et YouTube (administrateurs) : sélection quotidienne, demande d'accord à l'auteur
+ * avec un lien d'invitation, suivi des réponses. Les vidéos YouTube publiques peuvent aussi être ajoutées directement
+ * (lecteur intégré de YouTube, auteur crédité).
  */
 @Controller("admin/scouting")
 @Roles("ADMIN")
@@ -52,6 +53,13 @@ export class ScoutingAdminController {
   @HttpCode(200)
   status(@CurrentUser() user: AuthUser, @Param("id", ParseUUIDPipe) id: string, @Body(new ZodPipe(StatusBody)) b: z.infer<typeof StatusBody>) {
     return this.scouting.setStatus(id, b.status, b.note, user.sub, b.excludeAuthor);
+  }
+
+  /** Ajout direct d'une vidéo YouTube repérée : rang vérifié, passage choisi, publiée aussitôt */
+  @Post("candidates/:id/import")
+  @HttpCode(200)
+  import(@CurrentUser() user: AuthUser, @Param("id", ParseUUIDPipe) id: string, @Body(new ZodPipe(ScoutImportInput)) b: ScoutImportInput) {
+    return this.scouting.importCandidate(id, b, user.sub);
   }
 
   @Get("excluded")

@@ -21,16 +21,17 @@ export function ClipPlayer({
   kind?: ClipVideoKind;
   durationSec?: number;
 }) {
-  if (kind !== "FILE") return <EmbedPlayer src={src} durationSec={durationSec ?? 0} onWatched={onWatched} />;
+  if (kind !== "FILE") return <EmbedPlayer src={src} kind={kind} durationSec={durationSec ?? 0} onWatched={onWatched} />;
   return <FilePlayer src={src} poster={poster} onWatched={onWatched} />;
 }
 
 /**
  * Lecteur intégré YouTube / Medal (clip proposé par un lien) : le temps regardé est celui passé sur la page, onglet
- * visible (le lecteur d'un autre site ne dit pas où en est la lecture). Des zones transparentes recouvrent le titre et
- * le logo, qui mènent sinon à la page d'origine de la vidéo (description, commentaires…).
+ * visible (le lecteur d'un autre site ne dit pas où en est la lecture). Medal : des zones transparentes recouvrent le
+ * titre et le logo, qui mènent sinon à la page d'origine de la vidéo (description, commentaires…). YouTube : rien ne
+ * recouvre son lecteur, ses règles l'interdisent (le site utilise aussi l'API YouTube pour la recherche de clips).
  */
-export function EmbedPlayer({ src, durationSec, onWatched }: { src: string; durationSec: number; onWatched?: (ms: number) => void }) {
+export function EmbedPlayer({ src, kind, durationSec, onWatched }: { src: string; kind: ClipVideoKind; durationSec: number; onWatched?: (ms: number) => void }) {
   const watched = useRef(0);
   const [progress, setProgress] = useState(0);
 
@@ -49,9 +50,14 @@ export function EmbedPlayer({ src, durationSec, onWatched }: { src: string; dura
   return (
     <div className="glass relative overflow-hidden">
       <iframe src={src} title="Clip" allow="autoplay; encrypted-media; fullscreen" referrerPolicy="strict-origin-when-cross-origin" className="aspect-video w-full bg-black" />
-      <div aria-hidden className="absolute inset-x-0 top-0 h-14" onContextMenu={(e) => e.preventDefault()} />
-      <div aria-hidden className="absolute bottom-0 right-0 h-12 w-32" onContextMenu={(e) => e.preventDefault()} />
-      <div className="absolute inset-x-0 top-0 h-1 bg-white/5">
+      {kind === "MEDAL" && (
+        <>
+          <div aria-hidden className="absolute inset-x-0 top-0 h-14" onContextMenu={(e) => e.preventDefault()} />
+          <div aria-hidden className="absolute bottom-0 right-0 h-12 w-32" onContextMenu={(e) => e.preventDefault()} />
+        </>
+      )}
+      {/* Barre de progression sous le lecteur (jamais par-dessus) */}
+      <div className="h-1 bg-white/5">
         <div className="h-full bg-gradient-to-r from-violet to-neon transition-[width]" style={{ width: `${progress * 100}%` }} />
       </div>
     </div>

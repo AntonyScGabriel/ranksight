@@ -69,7 +69,17 @@ const EnvSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((v) => v === "true"),
-  // Recherche de clips (administration) : API officielles Twitch et Reddit. Clés vides = source « Non configurée ».
+  /**
+   * Vérification chaque nuit (5 h 20 UTC) que les vidéos des clips à lien sont toujours en ligne chez YouTube et Medal :
+   * une vidéo supprimée n'est plus tirée dans les parties et se supprime depuis l'administration
+   */
+  LINK_CHECK_DAILY: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((v) => v === "true"),
+  // Recherche de clips (administration) : API officielles Twitch, Reddit et YouTube. Clés vides = source « Non configurée ».
+  /** Clé d'API YouTube Data v3 (console.cloud.google.com → API YouTube Data v3 → Identifiants → Clé API), lecture seule */
+  YOUTUBE_API_KEY: z.string().default(""),
   /** Application Twitch (dev.twitch.tv/console) : jeton d'application, aucun compte utilisateur */
   TWITCH_CLIENT_ID: z.string().default(""),
   TWITCH_CLIENT_SECRET: z.string().default(""),

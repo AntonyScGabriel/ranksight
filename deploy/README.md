@@ -165,6 +165,15 @@ docker compose --env-file .env.production -f docker-compose.prod.yml up -d      
 docker compose --env-file .env.production -f docker-compose.prod.yml logs -f api            # « All migrations have been successfully applied »
 ```
 
+**Si le `Caddyfile` a changé** (nouvelle route, comme `/en` pour le site anglais) : le conteneur Caddy garde l'ancien
+fichier (un fichier monté seul n'est pas mis à jour quand git le remplace) et `caddy reload` relit donc l'ancienne
+version. Recréer le conteneur (quelques secondes de coupure, certificats conservés dans leur volume) :
+
+```sh
+docker compose --env-file .env.production -f docker-compose.prod.yml up -d --force-recreate --no-deps caddy
+docker compose --env-file .env.production -f docker-compose.prod.yml exec -T caddy grep -c "@en" /etc/caddy/Caddyfile   # 2 attendu
+```
+
 Puis, tout de suite, **diffuser la version 0.2.0** aux testeurs internes (Play Console → Test interne → la version en
 brouillon → Déployer) et leur demander de mettre à jour.
 

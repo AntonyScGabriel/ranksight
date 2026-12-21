@@ -1,6 +1,9 @@
 import {
   resolveMediaUrl,
   type ReferralInviterDto,
+  type PartnerAcceptInput,
+  type PartnerAcceptResult,
+  type PartnerInvitationDto,
   type ReferralSummaryDto,
   type TryOverviewDto,
   type TryResultDto,
@@ -357,6 +360,11 @@ export const api = {
   referral: () => request<ReferralSummaryDto>("/referrals/me"),
   setReferrer: (code: string) => post<{ referredBy: string }>("/referrals/me/referrer", { code }),
   referralInviter: (code: string) => request<ReferralInviterDto>(`/referrals/code/${encodeURIComponent(code)}`),
+  // Streamers partenaires (page du lien envoyé par message privé Twitch)
+  partnerInvitation: (code: string) => request<PartnerInvitationDto>(`/partners/${encodeURIComponent(code)}`),
+  partnerAccept: (code: string, b: PartnerAcceptInput) => post<PartnerAcceptResult>(`/partners/${encodeURIComponent(code)}/accept`, b),
+  partnerDecline: (code: string) => post<void>(`/partners/${encodeURIComponent(code)}/decline`),
+  partnerTwitchUrl: (code: string) => `${API}/partners/${encodeURIComponent(code)}/twitch`,
 };
 
 /** Envoi direct du fichier vers l'URL signée, avec progression. */

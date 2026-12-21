@@ -58,7 +58,7 @@ export function ResultCard({
         <p className="text-sm text-muted">
           {t("Vidéo de")}{" "}
           <a href={result.clipCredit.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-ink underline">{result.clipCredit.name}</a>
-          {" "}{t("sur")} {result.clipCredit.provider === "YOUTUBE" ? t("YouTube") : t("Medal")} ↗
+          {" "}{t("sur")} {result.clipCredit.provider === "YOUTUBE" ? "YouTube" : result.clipCredit.provider === "TWITCH" ? "Twitch" : "Medal"} ↗
         </p>
       )}
 

@@ -21,6 +21,7 @@ export default function PrivacyPage() {
             <tr><td>{t("Réponses, scores, séries, succès, duels, titres et badges")}</td><td>{t("Faire fonctionner le jeu et les classements")}</td><td>{t("Contrat")}</td></tr>
             <tr><td>{t("Messages du chat et messages privés")}</td><td>{t("Discuter entre joueurs, modérer")}</td><td>{t("Contrat, intérêt légitime (sécurité)")}</td></tr>
             <tr><td>{t("Clips proposés (vidéo, pseudo en jeu, plateforme, région)")}</td><td>{t("Publier tes clips après vérification")}</td><td>{t("Contrat")}</td></tr>
+            <tr><td>{t("Streamers partenaires : identifiant et nom de la chaîne Twitch, clips choisis, date de l'accord (le jeton Twitch n'est gardé que 30 minutes, puis retiré)")}</td><td>{t("Récupérer les clips choisis, prouver l'accord, créditer la chaîne")}</td><td>{t("Consentement")}</td></tr>
             <tr><td>{t("Suggestions envoyées et réponses de l'équipe")}</td><td>{t("Améliorer RankGuess, te répondre")}</td><td>{t("Intérêt légitime")}</td></tr>
             <tr><td>{t("Adresse IP, appareil, journaux de connexion")}</td><td>{t("Sécurité, lutte contre la triche et les abus")}</td><td>{t("Intérêt légitime, obligation légale")}</td></tr>
             <tr><td>{t("Achats VIP (montant, date ; jamais les données de carte)")}</td><td>{t("Vente et comptabilité")}</td><td>{t("Contrat, obligation légale")}</td></tr>

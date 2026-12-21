@@ -12,3 +12,4 @@ export * from "./daily-reset.js";
 export * from "./game-chat.js";
 export * from "./scouting.js";
 export * from "./acquisition.js";
+export * from "./partners.js";

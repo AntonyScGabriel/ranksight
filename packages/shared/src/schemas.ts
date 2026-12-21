@@ -103,7 +103,7 @@ export const GuessResultDto = z.object({
   /** Joueur filmé, révélé seulement après la réponse (avant, il permettrait de chercher son rang) */
   clipPlayer: z.object({ inGamePseudo: z.string(), platform: z.string().nullable(), region: z.string().nullable() }).nullable(),
   /** Vidéo YouTube / Medal ajoutée par l'équipe : auteur de la vidéo d'origine, crédité après la réponse */
-  clipCredit: z.object({ name: z.string(), url: z.string(), provider: z.enum(["YOUTUBE", "MEDAL"]) }).nullable().optional(),
+  clipCredit: z.object({ name: z.string(), url: z.string(), provider: z.enum(["YOUTUBE", "MEDAL", "TWITCH"]) }).nullable().optional(),
   unlockedAchievements: z.array(z.object({ code: z.string(), name: z.string(), iconUrl: z.string().nullable() })),
   /** Titres, badges ou cadres débloqués par cette réponse (palier de niveau, succès) */
   unlockedRewards: z.array(CosmeticRefDto),

@@ -692,6 +692,26 @@ utilisent, ce qui permet de voir les photos depuis un téléphone. Une photo int
     Environ 35 recherches par jour pour 4 jeux (3 500 unités sur les 10 000 du quota gratuit).
   - Twitch et Reddit : clips dont le titre donne le rang ; demande d'accord à l'auteur avec un lien d'invitation.
 
+## Streamers partenaires (accord global par message privé Twitch)
+
+- La recherche de clips repère des clips Twitch dont le titre donne le rang. Les streamers qui en ont au moins
+  `SCOUTING_PARTNER_MIN_CLIPS` (2 par défaut) reçoivent **un seul** message privé Twitch (français pour une chaîne
+  francophone, anglais sinon, 500 caractères au plus), envoyé depuis le compte Twitch de l'équipe, avec un lien
+  `/partenaire/<code>`. Sans réponse, rien n'est utilisé et le streamer n'est jamais relancé.
+- Sur la page du lien, le streamer se connecte avec Twitch (droit `channel:manage:clips`, pour prouver que la chaîne est
+  la sienne), choisit ses clips et accepte les conditions (utilisation dans le jeu, gratuite et non exclusive, nom de la
+  chaîne affiché après chaque réponse, retrait sur demande, jamais sur les réseaux sociaux sans nouvel accord). Les clips
+  choisis sont téléchargés par l'API officielle de Twitch (« Get Clips Download »), compressés, et arrivent dans « Clips »
+  en attente, avec le rang cité dans le titre (à vérifier). Son jeton Twitch n'est gardé que 30 minutes (chiffré) puis
+  révoqué. Il peut aussi refuser (« Non merci »).
+- Administration → Recherche de clips → « Streamers partenaires » : connecter le compte Twitch d'envoi (droit
+  `user:manage:whispers` ; ce compte doit avoir un **numéro de téléphone vérifié**), envoyer maintenant, suivre les réponses.
+  Envoi automatique chaque jour à 14 h (`SCOUTING_PARTNER_DAILY`), `SCOUTING_PARTNER_PER_DAY` messages au plus (Twitch
+  limite à 40 nouveaux destinataires par jour). Un streamer qui refuse les messages privés des inconnus est noté « refusé
+  par Twitch » et n'est pas recontacté.
+- À déclarer une fois dans l'application Twitch (dev.twitch.tv → Applications → OAuth Redirect URLs) :
+  `https://api.<domaine>/v1/partners/twitch/callback` (même adresse pour les deux connexions).
+
 ## Stockage des vidéos
 
 - Compression automatique à l'envoi : 720p, H.264 + AAC, démarrage rapide, image d'aperçu (ffmpeg, installé dans

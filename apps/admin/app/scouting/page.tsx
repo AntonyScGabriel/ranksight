@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   CLIP_DURATION_LABEL, CLIP_MAX_SEC, CLIP_MIN_SEC, GAME_NAMES, GAME_SLUGS, SCOUT_EXCLUDE_REASON_LABEL, SCOUT_SOURCE_LABEL, SCOUT_STATUSES, SCOUT_STATUS_LABEL,
   clipEmbedUrl, formatClipClock, parseClipClock, parseClipLink,
+  PARTNER_STATUS_LABEL, type PartnerOverviewDto,
   type GameDto, type ScoutCandidateDto, type ScoutExcludeReason, type ScoutExcludedAuthorDto, type ScoutMessageDto, type ScoutOverviewDto, type ScoutStatus,
 } from "@ranksight/shared";
 import { API, adminFetch } from "@/lib/api";
@@ -118,6 +119,8 @@ export default function ScoutingPage() {
           d&apos;invitation. « Caméra visible » ou « Créateur connu » écarte le clip et exclut son auteur pour toujours.
         </p>
       </header>
+
+      <PartnersSection />
 
       {overview && (
         <section className="glass space-y-2 p-4 text-sm">
@@ -386,5 +389,99 @@ function ImportForm({ candidate, ranks, onCancel, onDone }: {
         <button onClick={onCancel} className="btn-ghost !py-1.5 text-xs">Annuler</button>
       </div>
     </div>
+  );
+}
+
+/**
+ * Streamers partenaires : le compte Twitch de l'équipe envoie un seul message privé aux streamers qui ont plusieurs clips
+ * repérés (rang dans le titre), avec un lien où ils choisissent leurs clips et donnent leur accord ; les clips choisis
+ * arrivent dans « Clips » (en attente) avec le rang du titre, à vérifier.
+ */
+function PartnersSection() {
+  const [data, setData] = useState<PartnerOverviewDto | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(() => {
+    adminFetch<PartnerOverviewDto>("/scouting/partners").then(setData, (e: Error) => setInfo(e.message));
+  }, []);
+  useEffect(() => {
+    load();
+    const back = new URLSearchParams(window.location.search).get("twitch");
+    const text = back === "ok" ? "Compte Twitch connecté : il enverra les messages privés." : back === "refus" ? "Connexion Twitch annulée." : back === "erreur" ? "La connexion Twitch a échoué, réessaie." : null;
+    if (text) setTimeout(() => setInfo(text), 0);
+  }, [load]);
+
+  const connect = async () => {
+    try {
+      const { url } = await adminFetch<{ url: string }>("/scouting/partners/sender", { method: "POST" });
+      window.location.assign(url);
+    } catch (e) {
+      setInfo((e as Error).message);
+    }
+  };
+  const disconnect = async () => {
+    await adminFetch("/scouting/partners/sender", { method: "DELETE" }).catch((e: Error) => setInfo(e.message));
+    load();
+  };
+  const send = async () => {
+    setBusy(true);
+    setInfo(null);
+    try {
+      const r = await adminFetch<{ sent: number; failed: number; remaining: number }>("/scouting/partners/send", { method: "POST", body: "{}" });
+      setInfo(`${r.sent} message(s) envoyé(s), ${r.failed} refusé(s) par Twitch (messages privés fermés). ${r.remaining} streamer(s) restent pour les prochains jours.`);
+      load();
+    } catch (e) {
+      setInfo((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!data) return info ? <p className="text-sm text-danger">{info}</p> : null;
+  const accepted = data.invites.filter((i) => i.status === "ACCEPTED");
+  return (
+    <section className="glass space-y-3 p-4 text-sm">
+      <h2 className="font-display text-lg font-semibold">Streamers partenaires (message privé Twitch automatique)</h2>
+      <p className="text-muted">
+        Les streamers qui ont au moins {data.minClips} clips repérés reçoivent <b>un seul</b> message privé depuis ton compte Twitch, avec un lien où ils
+        se connectent avec Twitch, choisissent leurs clips et donnent leur accord. Les clips choisis sont téléchargés par l&apos;API officielle de Twitch et
+        arrivent dans <Link href="/clips" className="underline">Clips</Link> (en attente), avec le rang cité dans le titre : vérifie-le avant d&apos;accepter.
+        Sans réponse, rien n&apos;est utilisé et le streamer n&apos;est jamais relancé.
+        {data.daily ? ` Envoi automatique chaque jour à 14 h, ${data.perDay} messages au plus.` : " Envoi automatique désactivé (SCOUTING_PARTNER_DAILY=false)."}
+      </p>
+      {!data.twitchReady ? (
+        <p className="text-danger">Twitch n&apos;est pas configuré (TWITCH_CLIENT_ID et TWITCH_CLIENT_SECRET).</p>
+      ) : data.sender.connected ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <span>Compte d&apos;envoi : <b className="text-success">{data.sender.login}</b></span>
+          <span className="text-muted">· {data.sentToday}/{data.perDay} aujourd&apos;hui · {data.eligible} streamer(s) à contacter</span>
+          <button onClick={send} disabled={busy || !data.eligible || data.sentToday >= data.perDay} className="btn-primary !py-1.5 text-xs">
+            {busy ? "Envoi…" : "Envoyer maintenant"}
+          </button>
+          <button onClick={disconnect} className="btn-ghost !py-1.5 text-xs">Déconnecter le compte</button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-muted">Aucun compte d&apos;envoi. Connecte ton compte Twitch (il doit avoir un numéro de téléphone vérifié). {data.eligible} streamer(s) à contacter.</span>
+          <button onClick={connect} className="btn-primary !py-1.5 text-xs">Connecter mon compte Twitch</button>
+        </div>
+      )}
+      {info && <p role="status">{info}</p>}
+      {data.invites.length > 0 && (
+        <details>
+          <summary className="cursor-pointer">Messages envoyés ({data.invites.length}, {accepted.length} accord(s), {accepted.reduce((n, i) => n + i.importedClips, 0)} clip(s) reçus)</summary>
+          <ul className="mt-2 space-y-1">
+            {data.invites.map((i) => (
+              <li key={i.id} className="flex flex-wrap gap-2">
+                <a href={`https://www.twitch.tv/${i.login}`} target="_blank" rel="noreferrer" className="underline">{i.displayName}</a>
+                <span className={i.status === "ACCEPTED" ? "text-success" : i.status === "FAILED" ? "text-danger" : "text-muted"}>{PARTNER_STATUS_LABEL[i.status]}</span>
+                <span className="text-muted">· {i.clipCount} clip(s) repéré(s){i.importedClips ? ` · ${i.importedClips} reçu(s)` : ""}{i.sentAt ? ` · ${fmt(i.sentAt)}` : ""}{i.error ? ` · ${i.error}` : ""}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
   );
 }

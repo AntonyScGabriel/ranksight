@@ -1856,3 +1856,41 @@ model ScoutExcludedAuthor {
   @@unique([source, authorKey])
   @@map("scout_excluded_authors")
 }
+
+enum PartnerInviteStatus {
+  SENT
+  FAILED
+  ACCEPTED
+  DECLINED
+}
+
+/// Demande d'accord global à un streamer Twitch qui a plusieurs clips repérés : un seul message privé, jamais de relance
+model ScoutPartnerInvite {
+  id            String              @id @default(uuid(7)) @db.Uuid
+  broadcasterId String              @unique @map("broadcaster_id") @db.VarChar(40)
+  login         String              @db.VarChar(100)
+  displayName   String              @map("display_name") @db.VarChar(100)
+  language      String?             @db.VarChar(10)
+  inviteCode    String              @unique @map("invite_code") @db.VarChar(64)
+  status        PartnerInviteStatus
+  clipCount     Int                 @default(0) @map("clip_count")
+  /// Refus de Twitch à l'envoi (messages privés fermés aux inconnus…)
+  error         String?             @db.VarChar(300)
+  sentAt        DateTime?           @map("sent_at")
+  answeredAt    DateTime?           @map("answered_at")
+  importedClips Int                 @default(0) @map("imported_clips")
+  createdAt     DateTime            @default(now()) @map("created_at")
+  updatedAt     DateTime            @updatedAt @map("updated_at")
+
+  @@index([login])
+  @@map("scout_partner_invites")
+}
+
+/// Secrets de l'application (jetons OAuth chiffrés), par clé
+model AppSecret {
+  key       String   @id @db.VarChar(60)
+  value     String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("app_secrets")
+}

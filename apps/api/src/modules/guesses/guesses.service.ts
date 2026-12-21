@@ -206,7 +206,8 @@ export class GuessesService {
       vipBoost,
       communityDistribution: await this.distribution(clip.id),
       clipPlayer: clip.inGamePseudo ? { inGamePseudo: clip.inGamePseudo, platform: clip.platform, region: clip.region } : null,
-      clipCredit: clip.creditName && clip.creditUrl && clip.linkProvider ? { name: clip.creditName, url: clip.creditUrl, provider: clip.linkProvider } : null,
+      // Auteur crédité : vidéo YouTube / Medal ajoutée par l'équipe, ou clip d'un streamer partenaire (Twitch)
+      clipCredit: clip.creditName && clip.creditUrl ? { name: clip.creditName, url: clip.creditUrl, provider: clip.linkProvider ?? ("TWITCH" as const) } : null,
       unlockedAchievements,
       unlockedRewards,
       run: result.run ?? undefined,

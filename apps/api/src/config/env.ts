@@ -113,6 +113,15 @@ const EnvSchema = z.object({
   SCOUTING_YOUTUBE_EPISODE_DAYS: z.coerce.number().int().min(1).max(3650).default(730),
   /** Clips Twitch lus au plus par jeu et par recherche (pages de 100) */
   SCOUTING_MAX_CLIPS: z.coerce.number().int().min(100).max(2000).default(1000),
+  /** Streamers partenaires : message privé Twitch automatique chaque jour aux streamers qui ont plusieurs clips repérés */
+  SCOUTING_PARTNER_DAILY: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((v) => v === "true"),
+  /** Messages envoyés au plus par jour (Twitch : 40 nouveaux destinataires par jour au maximum) */
+  SCOUTING_PARTNER_PER_DAY: z.coerce.number().int().min(1).max(40).default(20),
+  /** Clips repérés (rang dans le titre) qu'un streamer doit avoir pour être contacté */
+  SCOUTING_PARTNER_MIN_CLIPS: z.coerce.number().int().min(1).max(20).default(2),
   SCOUTING_GAMES: z.string().default("lol,rocket-league").transform((s) => s.split(",").map((g) => g.trim()).filter(Boolean)),
   // Parrainage (lien /r/<pseudo>) : jours de VIP pour le parrain et pour le filleul (0 = aucun), parrain récompensé au
   // plus N fois par période de 30 jours

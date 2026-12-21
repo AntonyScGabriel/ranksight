@@ -156,7 +156,7 @@ export function Round({
           {result.clipCredit && (
             <Text style={{ color: colors.muted }} onPress={() => void Linking.openURL(result.clipCredit!.url)}>
               Vidéo de <Text style={{ color: colors.ink, fontWeight: "700", textDecorationLine: "underline" }}>{result.clipCredit.name}</Text>
-              {` sur ${result.clipCredit.provider === "YOUTUBE" ? "YouTube" : "Medal"} ↗`}
+              {` sur ${result.clipCredit.provider === "YOUTUBE" ? "YouTube" : result.clipCredit.provider === "TWITCH" ? "Twitch" : "Medal"} ↗`}
             </Text>
           )}
           {result.winStreak > 1 && <Text style={{ color: colors.success }}>{result.winStreak} victoires d&apos;affilée</Text>}

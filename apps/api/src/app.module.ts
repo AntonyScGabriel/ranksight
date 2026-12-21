@@ -40,6 +40,7 @@ import { TriageModule } from "./modules/triage/triage.module.js";
 import { AnnouncementModule } from "./modules/announcement/announcement.module.js";
 import { TryModule } from "./modules/try/try.module.js";
 import { ReferralsModule } from "./modules/referrals/referrals.module.js";
+import { PartnersModule } from "./modules/partners/partners.module.js";
 import { SuggestionsModule } from "./modules/suggestions/suggestions.module.js";
 import { PromoModule } from "./modules/promo/promo.module.js";
 import { ScoutingModule } from "./modules/scouting/scouting.module.js";
@@ -65,6 +66,7 @@ import { HealthController } from "./health.controller.js";
     ClipsModule,
     TryModule,
     ReferralsModule,
+    PartnersModule,
     GuessesModule,
     LeaderboardsModule,
     AchievementsModule,

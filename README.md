@@ -675,6 +675,9 @@ utilisent, ce qui permet de voir les photos depuis un téléphone. Une photo int
   (`tiktok.com/@compte/video/…`, pas les liens courts `vm.tiktok.com`) : le compte est lu dans l'adresse et crédité.
   TikTok ne permet pas de savoir côté serveur si une vidéo existe encore : ces clips ne sont pas vérifiés chaque nuit
   (un joueur peut signaler un clip illisible).
+  En local (`localhost`, `127.0.0.1`), TikTok affiche « Regarde cette vidéo sur TikTok » au lieu de la vidéo : le lecteur ne
+  fonctionne que sur un vrai domaine (vérifié depuis un site public). Le lecteur montre le compte et le bouton des
+  commentaires, qui mènent à TikTok (même compromis que YouTube).
 - **Plusieurs liens d'un coup** (administration → « Ajouter un clip » → « Plusieurs liens ») : liens collés un par ligne,
   rang, durée (et début pour YouTube) choisis pour chacun, puis publication de tous ; chaque clip passe les mêmes
   vérifications qu'un ajout par lien.

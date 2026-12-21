@@ -44,7 +44,7 @@ export default function DailyPage() {
       </div>
     );
   }
-  if (state === "auth") return <LoginRequired next="/play/daily" />;
+  if (state === "auth") return <LoginRequired next="/play/daily" trial="/essai" />;
   if (state === "error" || !data) {
     return (
       <ErrorPanel

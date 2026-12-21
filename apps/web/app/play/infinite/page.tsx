@@ -47,7 +47,7 @@ export default function InfinitePage() {
   };
 
   if (loading) return <Skeleton />;
-  if (!me) return <LoginRequired next="/play/infinite" />;
+  if (!me) return <LoginRequired next="/play/infinite" trial="/essai" />;
   if (empty) return <NoClip action={<Link href="/play/daily" className="btn-ghost mx-auto">Retour aux défis du jour</Link>} />;
 
   if (!runId || !clip) {

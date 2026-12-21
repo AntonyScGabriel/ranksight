@@ -11,10 +11,19 @@ export function Panel({ title, text, children }: { title: string; text?: string;
   );
 }
 
-export function LoginRequired({ next, text = "Connecte-toi pour jouer et garder ta progression." }: { next: string; text?: string }) {
+/** `trial` : page d'essai sans compte proposée en plus de la connexion (pages de jeu) */
+export function LoginRequired({ next, text = "Connecte-toi pour jouer et garder ta progression.", trial }: { next: string; text?: string; trial?: string }) {
   return (
     <Panel title="Connexion requise" text={text}>
-      <Link href={`/login?next=${encodeURIComponent(next)}`} className="btn-primary">Se connecter</Link>
+      <div className="flex flex-col gap-2">
+        <Link href={`/login?next=${encodeURIComponent(next)}`} className="btn-primary">Se connecter</Link>
+        {trial && (
+          <>
+            <Link href="/signup" className="btn-ghost justify-center">Créer un compte gratuit</Link>
+            <Link href={trial} className="text-sm text-muted underline hover:text-ink">ou essayer sans compte (défis d&apos;hier)</Link>
+          </>
+        )}
+      </div>
     </Panel>
   );
 }

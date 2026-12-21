@@ -1,5 +1,9 @@
 import {
   resolveMediaUrl,
+  type ReferralInviterDto,
+  type ReferralSummaryDto,
+  type TryOverviewDto,
+  type TryResultDto,
   type ChatMessageDto,
   type AchievementsOverviewDto,
   type ConversationDto,
@@ -346,6 +350,12 @@ export const api = {
   uploadAvatar: (file: Blob) =>
     request<{ avatarUrl: string }>("/users/me/avatar", { method: "PUT", body: file, headers: { "Content-Type": file.type } }),
   deleteAvatar: () => del("/users/me/avatar"),
+  // Essai sans compte (défis de la veille, rien d'enregistré) et parrainage
+  tryClips: (game: string) => request<TryOverviewDto>(`/try/${game}`),
+  tryAnswer: (clipId: string, rankId: string) => post<TryResultDto>("/try/answer", { clipId, rankId }),
+  referral: () => request<ReferralSummaryDto>("/referrals/me"),
+  setReferrer: (code: string) => post<{ referredBy: string }>("/referrals/me/referrer", { code }),
+  referralInviter: (code: string) => request<ReferralInviterDto>(`/referrals/code/${encodeURIComponent(code)}`),
 };
 
 /** Envoi direct du fichier vers l'URL signée, avec progression. */

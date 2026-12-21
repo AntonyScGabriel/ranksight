@@ -65,6 +65,11 @@ model User {
   locale          String     @default("fr")
   role            Role       @default(USER)
   status          UserStatus @default(ACTIVE)
+  /// Parrainage : parrain (lien /r/<pseudo> suivi à l'inscription), date du lien, et date de la récompense (filleul qui a
+  /// confirmé son adresse email et donné assez de réponses : jours de VIP pour les deux)
+  referredById       String?   @map("referred_by_id") @db.Uuid
+  referredAt         DateTime? @map("referred_at")
+  referralRewardedAt DateTime? @map("referral_rewarded_at")
 
   // Progression (dénormalisée pour lecture rapide ; source = table guesses)
   xp              Int        @default(0)
@@ -152,8 +157,11 @@ model User {
   title            Cosmetic?          @relation("equippedTitle", fields: [titleId], references: [id], onDelete: SetNull)
   badge            Cosmetic?          @relation("equippedBadge", fields: [badgeId], references: [id], onDelete: SetNull)
   frame            Cosmetic?          @relation("equippedFrame", fields: [frameId], references: [id], onDelete: SetNull)
+  referredBy       User?              @relation("referrals", fields: [referredById], references: [id], onDelete: SetNull)
+  referrals        User[]             @relation("referrals")
 
   @@index([xp(sort: Desc)])
+  @@index([referredById, referralRewardedAt])
   @@map("users")
 }
 

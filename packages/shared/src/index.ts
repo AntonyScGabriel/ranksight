@@ -11,3 +11,4 @@ export * from "./clip-links.js";
 export * from "./daily-reset.js";
 export * from "./game-chat.js";
 export * from "./scouting.js";
+export * from "./acquisition.js";

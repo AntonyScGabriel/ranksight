@@ -56,6 +56,13 @@ export default function CguPage() {
           Le VIP est un avantage optionnel (bonus d&apos;XP, badge) vendu selon les <a href="/legal/cgv">conditions générales de vente</a>.
           Il ne donne aucun avantage sur les classements.
         </p>
+        <p>
+          <strong>Parrainage.</strong> Chaque joueur dispose d&apos;un lien de parrainage (page Profil). Un nouveau joueur qui s&apos;inscrit avec ce lien,
+          confirme son adresse email et donne ses 10 premières réponses peut recevoir des jours de VIP, ainsi que son parrain dans la limite d&apos;un
+          nombre de filleuls par période de 30 jours ; les durées sont indiquées sur la page Profil. Ces jours de VIP n&apos;ont aucune valeur
+          monétaire et ne sont ni échangeables ni remboursables. Les comptes créés pour profiter du parrainage (faux comptes, comptes multiples)
+          peuvent être suspendus et les jours de VIP obtenus retirés.
+        </p>
       </Section>
       <Section title="6. Disponibilité et responsabilité">
         <p>

@@ -18,6 +18,7 @@ export default function Home() {
           </p>
           <div className="flex flex-wrap gap-3">
             <Link href="/play/daily" className="btn-primary">Défis du jour</Link>
+            <Link href="/essai" className="btn-ghost">Essayer sans compte</Link>
             <Link href="/play/infinite" className="btn-ghost">Mode Infini →</Link>
           </div>
         </div>

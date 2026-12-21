@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { MIN_AGE } from "@ranksight/shared";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { useReferralClaim } from "@/lib/referral";
 import { errorMessage } from "./AuthForm";
 
 /**
@@ -19,6 +20,8 @@ import { errorMessage } from "./AuthForm";
 const OPEN_PAGES = ["/verify-email", "/legal", "/contact", "/reset-password", "/faq"];
 export function AccountGates() {
   const { me, refresh, logout } = useSession();
+  // Lien de parrainage ouvert avant l'inscription : relié au compte dès la connexion
+  useReferralClaim(me?.id);
   const pathname = usePathname();
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState<string | null>(null);

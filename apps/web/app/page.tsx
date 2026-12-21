@@ -1,12 +1,57 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { GAME_NAMES, GAME_SLUGS, SCORE_STEPS } from "@ranksight/shared";
+import { DAILY_PER_GAME, GAME_NAMES, GAME_SLUGS, SCORE_STEPS } from "@ranksight/shared";
+import { BRAND, BRAND_ALIASES, SITE_DESCRIPTION, SITE_URL, SOCIAL_LINKS, jsonLd } from "@/lib/seo";
+
+export const metadata: Metadata = { alternates: { canonical: "/" }, openGraph: { url: "/" } };
+
+/** Qui est RankGuess, pour Google (fiche du site, nom de marque) et les assistants : site, éditeur, jeu */
+const STRUCTURED = [
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "@id": `${SITE_URL}/#website`,
+    name: BRAND,
+    alternateName: BRAND_ALIASES,
+    url: `${SITE_URL}/`,
+    inLanguage: "fr-FR",
+    description: SITE_DESCRIPTION,
+    publisher: { "@id": `${SITE_URL}/#organization` },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "@id": `${SITE_URL}/#organization`,
+    name: BRAND,
+    url: `${SITE_URL}/`,
+    logo: `${SITE_URL}/icon-512.png`,
+    ...(SOCIAL_LINKS.length ? { sameAs: SOCIAL_LINKS } : {}),
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "VideoGame",
+    name: BRAND,
+    url: `${SITE_URL}/`,
+    description: SITE_DESCRIPTION,
+    genre: ["Quiz", "Jeu de réflexion", "Esport"],
+    gamePlatform: ["Navigateur web"],
+    applicationCategory: "GameApplication",
+    operatingSystem: "Tous (navigateur)",
+    inLanguage: "fr-FR",
+    playMode: ["SinglePlayer", "MultiPlayer"],
+    image: `${SITE_URL}/opengraph-image.png`,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "EUR", availability: "https://schema.org/InStock" },
+    publisher: { "@id": `${SITE_URL}/#organization` },
+  },
+];
 
 export default function Home() {
   return (
     <div className="space-y-16">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(STRUCTURED) }} />
       <section className="grid items-center gap-10 pt-6 md:grid-cols-[1.1fr_0.9fr] md:pt-16">
         <div className="animate-rise space-y-6">
-          <p className="hud-label">3 défis par jeu chaque jour</p>
+          <p className="hud-label">{BRAND} · {DAILY_PER_GAME} défis par jeu chaque jour</p>
           <h1 className="font-display text-5xl font-bold leading-[0.95] tracking-tight md:text-7xl">
             Tu crois savoir
             <br />
@@ -56,16 +101,31 @@ export default function Home() {
       </section>
 
       <section>
-        <p className="hud-label mb-4">Jeux disponibles</p>
+        <h2 className="hud-label mb-4">Jeux disponibles</h2>
         <ul className="flex flex-wrap gap-2">
           {GAME_SLUGS.map((slug) => (
             <li key={slug}>
-              <Link href={`/play/daily/${slug}`} className="block rounded-full border border-line px-4 py-2 text-sm text-muted transition hover:border-violet hover:text-ink">
-                {GAME_NAMES[slug]}
+              <Link href={`/jeux/${slug}`} className="block rounded-full border border-line px-4 py-2 text-sm text-muted transition hover:border-violet hover:text-ink">
+                Devine le rang {GAME_NAMES[slug]}
               </Link>
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="max-w-3xl space-y-3 text-sm text-muted">
+        <h2 className="font-display text-xl font-semibold text-ink">C&apos;est quoi, {BRAND} ?</h2>
+        <p>
+          {BRAND} est un jeu de quiz gaming gratuit, en français : le principe du « guess the rank » des streamers et youtubeurs, en jeu. Tu regardes
+          un vrai clip de League of Legends, Valorant, Rocket League ou Counter-Strike 2, sans pseudo ni rang affiché, et tu devines le rang du
+          joueur. Plus tu es proche, plus tu marques de points.
+        </p>
+        <p>
+          Chaque jour, {DAILY_PER_GAME} défis par jeu, les mêmes pour tout le monde, pour comparer ton œil à celui de tes amis. Tu peux aussi enchaîner
+          les clips en mode Infini, affronter d&apos;autres joueurs en duel en direct, créer des salons et des tournois entre amis, et grimper dans les
+          classements de la saison. <Link href="/how-to-play" className="text-ink underline">Comment jouer</Link> ·{" "}
+          <Link href="/faq" className="text-ink underline">Questions fréquentes</Link>
+        </p>
       </section>
     </div>
   );

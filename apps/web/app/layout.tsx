@@ -7,6 +7,7 @@ import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { ChatProvider } from "@/lib/chat";
 import { ConfirmProvider } from "@/lib/confirm";
 import { SessionProvider } from "@/lib/session";
+import { BRAND, SITE_DESCRIPTION } from "@/lib/seo";
 // Polices hébergées avec le site (aucune requête vers Google Fonts : rien n'est transmis à un tiers)
 import "@fontsource/chakra-petch/500.css";
 import "@fontsource/chakra-petch/600.css";
@@ -17,16 +18,27 @@ import "@fontsource/inter-tight/600.css";
 import "@fontsource/jetbrains-mono/500.css";
 import "./globals.css";
 
+/**
+ * Pas d'adresse canonique ici : elle serait héritée par toutes les pages et leur ferait désigner l'accueil comme page
+ * officielle (Google ignore alors les autres pages). Chaque page indexée déclare la sienne.
+ */
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
-  title: { default: "RankGuess — Devine le rang", template: "%s · RankGuess" },
-  applicationName: "RankGuess",
-  keywords: ["rankdle", "deviner le rang", "League of Legends", "Valorant", "Rocket League", "Counter-Strike 2", "jeu", "clips"],
-  alternates: { canonical: "/" },
-  description: "League of Legends, Valorant, Rocket League, Counter-Strike 2 : regarde un clip, devine le rang du joueur, bats tes amis.",
+  title: { default: `${BRAND} — Devine le rang des joueurs (LoL, Valorant, Rocket League, CS2)`, template: `%s · ${BRAND}` },
+  applicationName: BRAND,
+  keywords: [
+    BRAND, "rank guess", "guess the rank", "devine le rang", "deviner le rang", "guess the elo", "quiz gaming", "jeu de quiz", "rankdle",
+    "League of Legends", "Valorant", "Rocket League", "Counter-Strike 2",
+  ],
+  description: SITE_DESCRIPTION,
   // Aperçu des liens partagés (Discord, X, WhatsApp…) : image app/opengraph-image.png
-  openGraph: { type: "website", siteName: "RankGuess", locale: "fr_FR", title: "RankGuess — Devine le rang" },
+  openGraph: { type: "website", siteName: BRAND, locale: "fr_FR", title: `${BRAND} — Devine le rang`, description: SITE_DESCRIPTION },
   twitter: { card: "summary_large_image" },
+  // Propriété du site dans Google Search Console et Bing Webmaster Tools (codes facultatifs, fournis à la construction)
+  verification: {
+    ...(process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : {}),
+    ...(process.env.BING_SITE_VERIFICATION ? { other: { "msvalidate.01": process.env.BING_SITE_VERIFICATION } } : {}),
+  },
 };
 
 export const viewport: Viewport = { themeColor: "#07060b" };

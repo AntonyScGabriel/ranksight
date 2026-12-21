@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GAME_NAMES, GAME_SLUGS } from "@ranksight/shared";
 
 const LINKS: [string, string][] = [
   ["/how-to-play", "Comment jouer"],
@@ -15,7 +16,12 @@ const LINKS: [string, string][] = [
 export function Footer() {
   return (
     <footer className="mx-auto max-w-6xl px-4 pb-28 pt-4 text-xs text-muted md:pb-10">
-      <nav aria-label="Informations" className="flex flex-wrap gap-x-5 gap-y-2 border-t border-line/60 pt-6">
+      <nav aria-label="Jeux" className="flex flex-wrap gap-x-5 gap-y-2 border-t border-line/60 pt-6">
+        {GAME_SLUGS.map((g) => (
+          <Link key={g} href={`/jeux/${g}`} className="hover:text-ink">Devine le rang {GAME_NAMES[g]}</Link>
+        ))}
+      </nav>
+      <nav aria-label="Informations" className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
         {LINKS.map(([href, label]) => (
           <Link key={href} href={href} className="hover:text-ink">{label}</Link>
         ))}

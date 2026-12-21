@@ -19,7 +19,8 @@ export function ResultCard({
 
   const share = async () => {
     const squares = ranks.map((r) => (r.id === result.correctRank.id ? "🟪" : r.id === result.guessedRank.id ? "🟦" : "⬛")).join("");
-    const text = `RankGuess · ${gameName} · ${new Date().toISOString().slice(0, 10)} — ${result.score} pts 🔥${result.dailyStreak}\n${squares}`;
+    // Lien vers le site dans le texte partagé : c'est lui qui amène de nouveaux joueurs
+    const text = `RankGuess · ${gameName} · ${new Date().toISOString().slice(0, 10)} — ${result.score} pts 🔥${result.dailyStreak}\n${squares}\nDevine le rang toi aussi : ${window.location.origin}`;
     if (navigator.share) await navigator.share({ text }).catch(() => {});
     else await navigator.clipboard.writeText(text);
   };

@@ -6,6 +6,7 @@ import { LegalPage, Section } from "@/components/LegalPage";
 export const metadata: Metadata = {
   title: "Comment jouer",
   description: "Regarde un clip, devine le rang du joueur : défis du jour, mode Infini, duels en direct, saisons et succès.",
+  alternates: { canonical: "/how-to-play" },
 };
 
 export default function HowToPlayPage() {

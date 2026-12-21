@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
 import { MIN_AGE } from "@ranksight/shared";
 import { LegalPage } from "@/components/LegalPage";
+import { BRAND, jsonLd } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Questions fréquentes" };
+export const metadata: Metadata = {
+  title: "Questions fréquentes",
+  description: `Tout sur ${BRAND}, le jeu où l'on devine le rang des joueurs : gratuit ou non, défis du jour, duels, clips, VIP, compte.`,
+  alternates: { canonical: "/faq" },
+};
 
 const QA: [string, React.ReactNode][] = [
+  [`Qu'est-ce que ${BRAND} ?`, `${BRAND} est un jeu de quiz gaming gratuit : tu regardes un clip de gameplay de League of Legends, Valorant, Rocket League ou Counter-Strike 2 et tu devines le rang du joueur. Chaque jour, 3 défis par jeu, les mêmes pour tout le monde, plus un mode Infini, des duels en direct et des classements.`],
   ["RankGuess est-il gratuit ?", "Oui pour l'essentiel : deviner le rang (défis du jour, Infini), les duels classés et le classement compétitif, « Jouer maintenant », les salons gratuits par défaut et la participation à tous les salons et aux tournois sur invitation sont gratuits. Le VIP, optionnel, ajoute un bonus d'XP, un badge, Plus haut / Plus bas et la création de salons (publics ou privés, tous les modes et réglages) et de tournois. Il n'apporte aucun point au classement compétitif."],
   ["Faut-il être VIP pour jouer dans un salon ?", <>Non. Rejoindre un salon public ou privé, y jouer, voir les résultats et même devenir hôte est gratuit, et le serveur garde toujours deux salons publics gratuits par mode ; « Jouer maintenant » t&apos;en trouve un en un clic. Seule la <strong>création</strong> d&apos;un salon (public ou privé, avec mort subite ou non) est réservée aux VIP. Si le créateur part, n&apos;importe quel joueur reprend le salon, et une partie commencée va toujours jusqu&apos;au bout. Voir les <a href="/rooms">salons</a>.</>],
   ["Quelles parties comptent pour le classement compétitif ?", <>Uniquement les duels « au hasard ». Les duels entre amis, les salons publics ou privés et les tournois ne changent jamais ta cote. Tout le monde commence à 500 points ; à la fin de chaque saison, ta cote repart au seuil du rang atteint. Voir le <a href="/ranked">classement compétitif</a>.</>],
@@ -25,12 +31,25 @@ const QA: [string, React.ReactNode][] = [
   ["J'ai une idée pour améliorer le jeu.", <>Envoie-la depuis la page <a href="/suggestions">Suggestions</a> : l&apos;équipe lit chaque idée et te répond sur la même page.</>],
   ["Comment obtenir un titre ou un badge ?", <>En montant de niveau, en débloquant certains succès ou en finissant en haut du classement (ou des contributeurs) d&apos;une saison ; d&apos;autres sont attribués par l&apos;équipe (créateurs de contenu…). La page <a href="/rewards">Récompenses</a> indique pour chacun comment l&apos;obtenir.</>],
   ["Comment supprimer mon compte ?", <>Depuis ton profil, « Supprimer mon compte ». Tes données personnelles sont effacées immédiatement (détails sur la page <a href="/legal/suppression-compte">Supprimer son compte</a>).</>],
+  ["Une de mes vidéos YouTube ou Medal est dans le jeu, comment la retirer ?", <>Certaines vidéos publiques sont lues avec le lecteur intégré de YouTube ou de Medal (rien n&apos;est copié ni téléchargé) et créditées à leur auteur après chaque réponse. Pour qu&apos;une de tes vidéos soit retirée, écris-nous depuis la page <a href="/contact">Contact</a> avec son lien : elle est retirée rapidement. Supprimer la vidéo ou désactiver son intégration la retire aussi automatiquement.</>],
   ["J'ai trouvé un bug ou une faille.", <>Merci ! Écris-nous via la page <a href="/contact">Contact</a> sans l&apos;exploiter. Exploiter une faille peut entraîner la remise à zéro des statistiques.</>],
 ];
+
+/** Questions à réponse textuelle, décrites aussi en FAQPage pour les moteurs de recherche et les assistants */
+const STRUCTURED = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: QA.filter((qa): qa is [string, string] => typeof qa[1] === "string").map(([q, a]) => ({
+    "@type": "Question",
+    name: q,
+    acceptedAnswer: { "@type": "Answer", text: a },
+  })),
+};
 
 export default function FaqPage() {
   return (
     <LegalPage title="Questions fréquentes">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(STRUCTURED) }} />
       <div className="space-y-3">
         {QA.map(([q, a]) => (
           <details key={q} className="rounded-xl border border-line p-4 open:bg-surface-2">

@@ -711,6 +711,9 @@ utilisent, ce qui permet de voir les photos depuis un téléphone. Une photo int
 - Construction de l'image web : `GOOGLE_SITE_VERIFICATION` et `BING_SITE_VERIFICATION` (balises de vérification de
   Google Search Console et Bing Webmaster Tools), `SITE_SOCIAL_LINKS` (comptes officiels, séparés par des virgules).
 - Le texte partagé après une réponse contient le lien du site.
+- IndexNow (Bing, et donc la recherche de ChatGPT et Copilot) : après chaque déploiement,
+  `npm run indexnow -w @ranksight/web -- https://ranksight.fr` signale toutes les pages du plan du site (clé publique :
+  `apps/web/public/<clé>.txt`, aucun compte nécessaire).
 
 ## Version anglaise du site (/en)
 

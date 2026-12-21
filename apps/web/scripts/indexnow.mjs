@@ -1,4 +1,4 @@
-/* global console, process, fetch */
+/* global console, process, fetch, URL */
 // Signale les pages du site aux moteurs IndexNow (Bing, Yandex, Seznam, Naver…) : à lancer après chaque déploiement.
 // Bing alimente aussi la recherche de ChatGPT et Copilot. Aucun compte n'est nécessaire : la clé publique est le
 // fichier public/<clé>.txt servi à la racine du site.

@@ -660,6 +660,17 @@ utilisent, ce qui permet de voir les photos depuis un téléphone. Une photo int
 - Durées de conservation des données appliquées chaque nuit (sessions, liens, journaux), comme indiqué dans la
   politique de confidentialité.
 
+## Référencement
+
+- Titre, description et adresse canonique propres à chaque page indexée (l'accueil n'est plus la page canonique de
+  toutes les pages) ; pages « Devine le rang <jeu> » (`/jeux/lol`, `/jeux/valorant`, `/jeux/rocket-league`,
+  `/jeux/cs2`) générées à la construction ; plan du site avec ces pages.
+- Données structurées schema.org : site, éditeur et jeu (accueil), FAQ (FAQ et pages de jeu), fil d'Ariane.
+- `/llms.txt` : présentation du site pour les assistants (ChatGPT, Claude, Perplexity).
+- Construction de l'image web : `GOOGLE_SITE_VERIFICATION` et `BING_SITE_VERIFICATION` (balises de vérification de
+  Google Search Console et Bing Webmaster Tools), `SITE_SOCIAL_LINKS` (comptes officiels, séparés par des virgules).
+- Le texte partagé après une réponse contient le lien du site.
+
 ## Pages légales et d'information
 
 Mentions légales, CGU, CGV (avec la renonciation au droit de rétractation cochée avant le paiement et l'email de

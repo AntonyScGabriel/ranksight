@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   CLIP_DURATION_LABEL, CLIP_MAX_SEC, CLIP_MIN_SEC, GAME_NAMES, GAME_SLUGS, SCOUT_EXCLUDE_REASON_LABEL, SCOUT_SOURCE_LABEL, SCOUT_STATUSES, SCOUT_STATUS_LABEL,
-  clipEmbedUrl, parseClipClock, parseClipLink,
+  clipEmbedUrl, formatClipClock, parseClipClock, parseClipLink,
   type GameDto, type ScoutCandidateDto, type ScoutExcludeReason, type ScoutExcludedAuthorDto, type ScoutMessageDto, type ScoutOverviewDto, type ScoutStatus,
 } from "@ranksight/shared";
 import { API, adminFetch } from "@/lib/api";
@@ -187,15 +187,23 @@ export default function ScoutingPage() {
                   </p>
                   <p className="text-xs">
                     Auteur : <a href={c.authorUrl} target="_blank" rel="noreferrer" className="underline">{c.authorName}</a>
-                    {c.rankHint && <span className="ml-2 rounded bg-surface px-1.5 py-0.5">Rang dans le titre : {c.rankHint}</span>}
-                    {c.source === "YOUTUBE" && !c.rankHint && <span className="ml-2 rounded bg-surface px-1.5 py-0.5">Rang dévoilé dans la vidéo : à vérifier</span>}
+                    {c.rankHint && (
+                      <span className="ml-2 rounded bg-surface px-1.5 py-0.5">
+                        {c.source === "YOUTUBE" ? "Rang cité dans la description (à vérifier)" : "Rang dans le titre"} : {c.rankHint}
+                      </span>
+                    )}
+                    {c.source === "YOUTUBE" && !c.rankHint && (
+                      <span className="ml-2 rounded bg-surface px-1.5 py-0.5">
+                        {c.episode ? "Épisode « guess the rank » : plusieurs clips, rang dévoilé après chacun" : "Rang dévoilé dans la vidéo : à vérifier"}
+                      </span>
+                    )}
                   </p>
                   {c.contactedAt && <p className="text-xs text-muted">Demande envoyée le {fmt(c.contactedAt)}</p>}
                   {c.note && <p className="text-xs text-muted">Note : {c.note}</p>}
                 </div>
               </div>
 
-              {c.status === "IMPORTED" && c.clipId && (
+              {c.status === "IMPORTED" && c.clipId && !c.episode && (
                 <p className="text-xs">
                   Ajouté directement le {c.answeredAt ? fmt(c.answeredAt) : "—"} : il est dans <Link href="/clips" className="underline">Clips</Link> (acceptés).
                 </p>
@@ -206,7 +214,11 @@ export default function ScoutingPage() {
                   candidate={c}
                   ranks={games.find((g) => g.slug === c.game.slug)?.ranks ?? []}
                   onCancel={() => setImporting(null)}
-                  onDone={() => { setImporting(null); setInfo("Clip ajouté : il fait maintenant partie des défis."); load(); }}
+                  onDone={() => {
+                    if (!c.episode) setImporting(null);
+                    setInfo(c.episode ? "Passage ajouté : il fait maintenant partie des défis. Tu peux ajouter le clip suivant de l'épisode." : "Clip ajouté : il fait maintenant partie des défis.");
+                    load();
+                  }}
                 />
               )}
 
@@ -231,10 +243,19 @@ export default function ScoutingPage() {
                 </div>
               )}
 
+              {c.status === "IMPORTED" && c.episode && importing !== c.id && (
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span>Des clips de cet épisode sont dans <Link href="/clips" className="underline">Clips</Link>.</span>
+                  <button onClick={() => { setOpen(null); setImporting(c.id); }} className="btn-primary !py-1.5 text-xs">Ajouter un autre clip de l&apos;épisode</button>
+                </div>
+              )}
+
               {c.status !== "SUBMITTED" && c.status !== "IMPORTED" && (
                 <div className="flex flex-wrap items-center gap-2">
                   {c.importable && importing !== c.id && (
-                    <button onClick={() => { setOpen(null); setImporting(c.id); }} className="btn-primary !py-1.5 text-xs">Ajouter directement</button>
+                    <button onClick={() => { setOpen(null); setImporting(c.id); }} className="btn-primary !py-1.5 text-xs">
+                      {c.episode ? "Découper l'épisode" : "Ajouter directement"}
+                    </button>
                   )}
                   {(c.status === "NEW" || c.status === "CONTACTED") && open?.id !== c.id && (
                     <button onClick={() => prepare(c.id)} className={`${c.importable ? "btn-ghost" : "btn-primary"} !py-1.5 text-xs`}>
@@ -294,9 +315,10 @@ export default function ScoutingPage() {
 function ImportForm({ candidate, ranks, onCancel, onDone }: {
   candidate: ScoutCandidateDto; ranks: { id: string; name: string }[]; onCancel: () => void; onDone: () => void;
 }) {
-  const [rankId, setRankId] = useState("");
+  const [rankId, setRankId] = useState(ranks.find((r) => r.name === candidate.rankHint)?.id ?? "");
   const [start, setStart] = useState("0:00");
   const [duration, setDuration] = useState(String(Math.min(CLIP_MAX_SEC, Math.max(CLIP_MIN_SEC, Math.floor((candidate.durationSec ?? 30) * 0.6)))));
+  const [added, setAdded] = useState(0);
   const [difficulty, setDifficulty] = useState(3);
   const [pseudo, setPseudo] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -315,6 +337,12 @@ function ImportForm({ candidate, ranks, onCancel, onDone }: {
         method: "POST",
         body: JSON.stringify({ rankId, startSec, durationSec, difficulty, inGamePseudo: pseudo.trim() || undefined }),
       });
+      setAdded((n) => n + 1);
+      if (candidate.episode) {
+        // Clip suivant de l'épisode : rang à choisir de nouveau, début à reprendre après ce passage
+        setRankId("");
+        setStart(formatClipClock((startSec ?? 0) + durationSec));
+      }
       onDone();
     } catch (e) {
       setError((e as Error).message);
@@ -325,10 +353,18 @@ function ImportForm({ candidate, ranks, onCancel, onDone }: {
 
   return (
     <div className="space-y-3 rounded-lg border border-white/10 p-3">
-      <p className="text-xs text-muted">
-        Regarde la vidéo en entier sur YouTube pour connaître le rang réel, puis choisis un passage de gameplay qui ne le montre pas (avant la révélation).
-        Vidéo de {candidate.durationSec ? `${Math.round(candidate.durationSec)} s` : "durée inconnue"}.
-      </p>
+      {candidate.episode ? (
+        <p className="text-xs text-muted">
+          Épisode de {candidate.durationSec ? formatClipClock(candidate.durationSec) : "durée inconnue"} : regarde-le sur YouTube et note, pour chaque clip,
+          le moment où il commence et le rang dévoilé. Ajoute chaque clip comme un passage qui s&apos;arrête avant la révélation (et avant que l&apos;animateur
+          ne dise le rang). {added > 0 && `${added} passage${added > 1 ? "s" : ""} ajouté${added > 1 ? "s" : ""} depuis l'ouverture.`}
+        </p>
+      ) : (
+        <p className="text-xs text-muted">
+          Regarde la vidéo en entier sur YouTube pour connaître le rang réel, puis choisis un passage de gameplay qui ne le montre pas (avant la révélation).
+          Vidéo de {candidate.durationSec ? `${Math.round(candidate.durationSec)} s` : "durée inconnue"}.
+        </p>
+      )}
       <div className="grid gap-2 sm:grid-cols-4">
         <select value={rankId} onChange={(e) => setRankId(e.target.value)} aria-label="Rang réel" className="input !py-1.5 text-xs sm:col-span-2">
           <option value="">Rang réel du joueur</option>

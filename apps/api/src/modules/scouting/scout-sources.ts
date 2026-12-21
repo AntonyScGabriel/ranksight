@@ -42,15 +42,17 @@ export class ScoutSources {
   }
 
   /**
-   * Vidéos YouTube courtes, publiques et intégrables publiées depuis `since` pour chaque recherche (« guess my rank
-   * valorant »…), avec durée, vues et statut. Coût : 100 unités par recherche et 1 par lot de 50 vidéos (quota gratuit :
-   * 10 000 unités par jour).
+   * Vidéos YouTube publiques et intégrables publiées depuis `since` pour chaque recherche (« guess my rank valorant »…),
+   * courtes (moins de 4 min) ou de toute durée (épisodes « guess the rank »), avec durée, vues, description et statut.
+   * Un jour sur deux, les plus récentes plutôt que les plus pertinentes, pour trouver du nouveau à chaque recherche.
+   * Coût : 100 unités par recherche et 1 par lot de 50 vidéos (quota gratuit : 10 000 unités par jour).
    */
-  async youtubeVideos(queries: string[], since: Date): Promise<ScoutFound[]> {
+  async youtubeVideos(queries: string[], since: Date, duration: "short" | "any" = "short", now = new Date()): Promise<ScoutFound[]> {
     const ids = new Set<string>();
+    const order = now.getUTCDate() % 2 ? "date" : "relevance";
     for (const q of queries) {
       const p = new URLSearchParams({
-        part: "id", type: "video", q, maxResults: "50", order: "relevance", videoEmbeddable: "true", videoDuration: "short",
+        part: "id", type: "video", q, maxResults: "50", order, videoEmbeddable: "true", videoDuration: duration,
         safeSearch: "strict", publishedAfter: since.toISOString(),
       });
       const res = await this.youtubeGet<{ items?: { id?: { videoId?: string } }[] }>(`/search?${p}`);

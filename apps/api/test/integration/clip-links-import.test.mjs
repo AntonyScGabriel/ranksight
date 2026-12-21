@@ -18,7 +18,7 @@ process.env.SCOUTING_LANGUAGES = "fr,en";
 const [{ n: alreadyYoutube }] = await sql(
   "SELECT count(*)::int AS n FROM scout_candidates c JOIN games g ON g.id = c.game_id WHERE g.slug = 'lol' AND c.shortlisted_on = CURRENT_DATE AND c.source = 'YOUTUBE'",
 );
-process.env.SCOUTING_PER_GAME = String(Math.min(30, alreadyYoutube + 3));
+process.env.SCOUTING_PER_GAME = String(Math.min(30, alreadyYoutube + 6));
 
 const tag = randomBytes(3).toString("hex");
 /** Identifiant de vidéo YouTube (11 caractères) ou Medal propre à ce passage des tests */
@@ -202,7 +202,7 @@ test("suppression groupée des clips indisponibles : réservée aux administrate
   assert.equal((await sql("SELECT id FROM clips WHERE id = $1 AND deleted_at IS NULL", [ytGone])).length, 1);
 });
 
-test("recherche YouTube « guess my rank » : titre sans rang gardé, ajout direct crédité, statut « Ajouté directement »", async () => {
+test("recherche YouTube : « guess my rank », rang de la description, épisodes ; ajout direct crédité, statut « Ajouté directement »", async () => {
   const { sources, scouting } = services;
   sources.twitch = { clientId: "", clientSecret: "" };
   sources.reddit = { clientId: "", clientSecret: "", userAgent: "test" };
@@ -218,6 +218,9 @@ test("recherche YouTube « guess my rank » : titre sans rang gardé, ajout dire
     video("rank", { snippet: { ...video("x").snippet, title: "Guess my rank (Diamond) #lol" } }),
     video("noask", { snippet: { ...video("x").snippet, title: "Insane pentakill #lol" } }),
     video("long", { contentDetails: { duration: "PT4M10S" } }),
+    video("episode", { snippet: { ...video("x").snippet, title: "Guess the elo #7 (Iron to Challenger)" }, contentDetails: { duration: "PT18M" } }),
+    video("desc", { snippet: { ...video("x").snippet, title: "Clean outplay #lol", description: "Ranked game #diamond #leagueoflegends" } }),
+    video("tags", { snippet: { ...video("x").snippet, title: "Clean outplay #lol", description: "", tags: ["iron", "gold", "diamond"] } }),
     video("embed", { status: { embeddable: false, privacyStatus: "public" } }),
     video("cam", { snippet: { ...video("x").snippet, title: "guess my rank facecam" } }),
   ];
@@ -241,9 +244,13 @@ test("recherche YouTube « guess my rank » : titre sans rang gardé, ajout dire
   const r = await scouting.search(true);
   assert.equal(r.errors, null);
   assert.ok(queries.includes("guess my rank league of legends"));
-  const rows = await sql("SELECT id, external_id, rank_hint, shortlisted_on, author_name, author_url FROM scout_candidates WHERE external_id LIKE $1", [`Y${tag}%`]);
-  assert.deepEqual(rows.map((x) => x.external_id), [yt("ok")]);
-  const cand = rows[0];
+  assert.ok(queries.includes("guess the elo league of legends"));
+  const rows = await sql("SELECT id, external_id, rank_hint, shortlisted_on, author_name, author_url FROM scout_candidates WHERE external_id LIKE $1 ORDER BY external_id", [`Y${tag}%`]);
+  // Gardés : demande le rang (court ou épisode « guess the … ») ; rang unique dans la description. Écartés : rang dans le
+  // titre d'une vidéo courte, ni demande ni rang, plusieurs rangs en mots-clés, non intégrable, caméra
+  assert.deepEqual(rows.map((x) => x.external_id), [yt("desc"), yt("episode"), yt("long"), yt("ok")].sort());
+  assert.equal(rows.find((x) => x.external_id === yt("desc")).rank_hint, "Diamond");
+  const cand = rows.find((x) => x.external_id === yt("ok"));
   assert.equal(cand.rank_hint, null);
   assert.ok(cand.shortlisted_on);
   assert.equal(cand.author_url, `https://www.youtube.com/channel/UC${tag}chaine`);
@@ -267,6 +274,20 @@ test("recherche YouTube « guess my rank » : titre sans rang gardé, ajout dire
   assert.equal(clip.proof_url, `https://www.youtube.com/watch?v=${yt("ok")}`);
   await assert.rejects(scouting.importCandidate(cand.id, { rankId: lol.rank_id, startSec: 5, durationSec: 20, difficulty: 3 }, admin.id), /déjà/);
   assert.equal((await admin.s.post(`/admin/scouting/candidates/${cand.id}/status`, { status: "DISMISSED" })).status, 409);
+
+  // Épisode : un passage par clip, ajoutés un par un, chacun une seule fois ; passage au-delà de la fin refusé
+  const ep = rows.find((x) => x.external_id === yt("episode"));
+  const epListed = (await admin.s.get("/admin/scouting/candidates?status=NEW&game=lol")).body.find((c) => c.id === ep.id);
+  assert.equal(epListed.episode, true);
+  const first = await scouting.importCandidate(ep.id, { rankId: lol.rank_id, startSec: 30, durationSec: 25, difficulty: 3 }, admin.id);
+  assert.equal(first.status, "IMPORTED");
+  assert.equal(first.importable, true);
+  const second = await scouting.importCandidate(ep.id, { rankId: lol.rank_id, startSec: 600, durationSec: 30, difficulty: 3 }, admin.id);
+  assert.notEqual(second.clipId, first.clipId);
+  await assert.rejects(scouting.importCandidate(ep.id, { rankId: lol.rank_id, startSec: 600, durationSec: 30, difficulty: 3 }, admin.id), /déjà/);
+  await assert.rejects(scouting.importCandidate(ep.id, { rankId: lol.rank_id, startSec: 1075, durationSec: 30, difficulty: 3 }, admin.id), /dépasse la fin/);
+  const epClips = await sql("SELECT link_start_sec FROM clips WHERE link_video_id = $1 ORDER BY link_start_sec", [yt("episode")]);
+  assert.deepEqual(epClips.map((c) => c.link_start_sec), [30, 600]);
 
   // Twitch et Reddit : jamais d'ajout direct, la demande d'accord reste obligatoire
   const [reddit] = await sql(

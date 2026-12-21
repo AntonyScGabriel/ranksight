@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  ScoutImportInput, asksForRank, fromReddit, fromTwitch, fromYouTube, isoDurationSec, keepFound, mentionsCamera, rankHint, tooKnown, redditComposeUrl,
+  ScoutImportInput, asksForRank, fromReddit, fromTwitch, fromYouTube, isEpisode, isoDurationSec, keepFound, mentionsCamera, rankHint, rankHints, tooKnown,
+  redditComposeUrl, youtubeVerdict,
   scoutMessage, scoutScore, type RedditPost, type TwitchClip, type YouTubeVideo,
 } from "./scouting.js";
 
@@ -153,18 +154,44 @@ test("durée ISO 8601 de YouTube", () => {
 });
 
 test("titre qui demande de deviner le rang (le rang n'y figure pas)", () => {
-  for (const t of ["Guess my rank 🤔 #valorant", "GUESS MY ELO (lol)", "Devine mon rang sur Rocket League", "Quel est mon rang ?", "What rank am I? #cs2", "guess the rank: ranked clutch"]) {
+  for (const t of ["Guess my rank 🤔 #valorant", "GUESS MY ELO (lol)", "Devine mon rang sur Rocket League", "Quel est mon rang ?", "What rank am I? #cs2", "guess the rank: ranked clutch", "Adivina mi rango", "Qual é o meu elo?", "Guess The Elo #4"]) {
     assert.ok(asksForRank(t), t);
   }
   for (const t of ["Insane ace on Ascent", "Gold 3 flip reset", "My rank up to Diamond"]) assert.equal(asksForRank(t), false, t);
 });
 
-test("YouTube : jusqu'à 3 minutes gardées (un passage d'une minute au plus sera choisi), Twitch toujours limité à 1 minute", () => {
+test("YouTube : vidéos courtes et épisodes jusqu'à 2 h gardés (passages d'une minute au plus), Twitch toujours limité à 1 minute", () => {
   const filters = { minViews: 30, languages: ["fr", "en"] };
   const f = fromYouTube({ ...youtube, contentDetails: { duration: "PT2M30S" } })!;
   assert.equal(keepFound(f, filters), true);
-  assert.equal(keepFound(fromYouTube({ ...youtube, contentDetails: { duration: "PT3M30S" } })!, filters), false);
+  assert.equal(isEpisode(f), false);
+  const ep = fromYouTube({ ...youtube, contentDetails: { duration: "PT24M10S" } })!;
+  assert.equal(keepFound(ep, filters), true);
+  assert.equal(isEpisode(ep), true);
+  assert.equal(keepFound(fromYouTube({ ...youtube, contentDetails: { duration: "PT2H30M" } })!, filters), false);
   assert.equal(keepFound({ ...fromTwitch(twitch, new Map()), durationSec: 90 }, filters), false);
+});
+
+test("YouTube : rangs cités dans la description, un nom inclus dans un plus long compté une fois", () => {
+  const rl = ["Bronze", "Silver", "Gold", "Platinum", "Diamond", "Champion", "Grand Champion", "Supersonic Legend"];
+  assert.deepEqual(rankHints("Road to Grand Champion !", rl), ["Grand Champion"]);
+  assert.deepEqual(rankHints("#rocketleague #diamond #ranked", rl), ["Diamond"]);
+  assert.deepEqual(rankHints("#gold #platinum #diamond", rl).sort(), ["Diamond", "Gold", "Platinum"]);
+  assert.equal(rankHint("Champion 2 vs Grand Champion", rl), "Grand Champion");
+});
+
+test("YouTube : vidéo gardée si le titre demande le rang, ou si la description en cite un seul ; titre avec un rang écarté", () => {
+  const tiers = ["Iron", "Silver", "Gold", "Diamond", "Radiant"];
+  const base = { source: "YOUTUBE" as const, durationSec: 40 };
+  assert.deepEqual(youtubeVerdict({ ...base, title: "Guess my rank 🤔", details: "" }, tiers), { keep: true, hint: null });
+  assert.deepEqual(youtubeVerdict({ ...base, title: "Guess my rank 🤔", details: "I'm actually Silver 2" }, tiers), { keep: true, hint: "Silver" });
+  assert.deepEqual(youtubeVerdict({ ...base, title: "Clean 1v3 on Ascent", details: "#valorant #diamond #clutch" }, tiers), { keep: true, hint: "Diamond" });
+  assert.deepEqual(youtubeVerdict({ ...base, title: "Clean 1v3 on Ascent", details: "#iron #silver #gold #diamond #radiant" }, tiers), { keep: false, hint: null });
+  assert.deepEqual(youtubeVerdict({ ...base, title: "Clean 1v3 on Ascent", details: "" }, tiers), { keep: false, hint: null });
+  assert.equal(youtubeVerdict({ ...base, title: "Diamond 1v3 on Ascent", details: "#diamond" }, tiers).keep, false);
+  // Épisode : rangs du titre permis (aucun clip désigné), mais il faut une émission « guess the rank »
+  assert.deepEqual(youtubeVerdict({ ...base, durationSec: 1500, title: "Guess the rank #12 (Iron to Radiant)", details: "" }, tiers), { keep: true, hint: null });
+  assert.equal(youtubeVerdict({ ...base, durationSec: 1500, title: "Iron to Radiant in one stream", details: "" }, tiers).keep, false);
 });
 
 test("ajout direct : passage de 5 s à 1 min", () => {

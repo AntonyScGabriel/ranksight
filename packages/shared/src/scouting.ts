@@ -6,9 +6,13 @@ import { CLIP_MAX_SEC, CLIP_MIN_SEC, type GameSlug } from "./schemas.js";
  * ses conditions interdisent la collecte automatique). Rien n'est jamais téléchargé.
  * - Twitch et Reddit : l'auteur reçoit une demande d'accord avec un lien d'invitation, et seul un clip qu'il propose
  *   lui-même entre dans RankSight.
- * - YouTube : vidéos publiques et intégrables où le joueur demande de deviner son rang (« guess my rank »), rang dévoilé
- *   dans la vidéo. L'administration peut les ajouter directement : la vidéo est lue avec le lecteur intégré de YouTube
- *   (passage choisi, comme un clip proposé par un lien) et son auteur est crédité après la réponse des joueurs.
+ * - YouTube : vidéos publiques et intégrables, ajoutables directement (lecteur intégré de YouTube, passage choisi, chaîne
+ *   créditée après la réponse des joueurs). Trois sortes :
+ *   · vidéo courte où le joueur demande de deviner son rang (« guess my rank »), rang dévoilé dans la vidéo ;
+ *   · vidéo courte dont la description (ou les mots-clés) donne un seul rang, absent du titre ;
+ *   · épisode d'émission « guess the rank » (plusieurs clips, chacun suivi de la révélation du rang) : l'administration
+ *     ajoute chaque clip de l'épisode comme un passage, arrêté avant la révélation.
+ *   Le titre ne doit jamais donner le rang : le lecteur intégré l'affiche.
  */
 
 export const SCOUT_SOURCES = ["TWITCH", "REDDIT", "YOUTUBE"] as const;
@@ -30,16 +34,44 @@ export const SCOUT_STATUS_LABEL: Record<ScoutStatus, string> = {
 
 export const SCOUT_SOURCE_LABEL: Record<ScoutSource, string> = { TWITCH: "Twitch", REDDIT: "Reddit", YOUTUBE: "YouTube" };
 
-/** Où chercher pour chaque jeu : catégorie Twitch (identifiant Helix), subreddits et recherches YouTube */
-export const SCOUT_GAME_SOURCES: Record<GameSlug, { twitchGameId: string; subreddits: string[]; youtubeQueries: string[] }> = {
-  lol: { twitchGameId: "21779", subreddits: ["leagueoflegends"], youtubeQueries: ["guess my rank league of legends", "guess my elo lol", "devine mon elo lol"] },
-  "rocket-league": { twitchGameId: "30921", subreddits: ["RocketLeague"], youtubeQueries: ["guess my rank rocket league", "devine mon rang rocket league"] },
-  valorant: { twitchGameId: "516575", subreddits: ["VALORANT"], youtubeQueries: ["guess my rank valorant", "devine mon rang valorant"] },
-  cs2: { twitchGameId: "32399", subreddits: ["GlobalOffensive"], youtubeQueries: ["guess my rank cs2", "guess my premier rating cs2"] },
+/**
+ * Où chercher pour chaque jeu : catégorie Twitch (identifiant Helix), subreddits et recherches YouTube. `youtubeQueries` :
+ * vidéos courtes (« guess my rank », gameplay classé dont la description donne le rang) ; `youtubeEpisodeQueries` :
+ * émissions « guess the rank » de toute durée, sur une période plus longue (SCOUTING_YOUTUBE_EPISODE_DAYS).
+ * Chaque recherche coûte 100 unités du quota YouTube (10 000 par jour).
+ */
+export const SCOUT_GAME_SOURCES: Record<GameSlug, { twitchGameId: string; subreddits: string[]; youtubeQueries: string[]; youtubeEpisodeQueries: string[] }> = {
+  lol: {
+    twitchGameId: "21779", subreddits: ["leagueoflegends"],
+    youtubeQueries: ["guess my rank league of legends", "guess my elo lol", "devine mon elo lol", "what elo am i league of legends", "league of legends ranked outplay"],
+    youtubeEpisodeQueries: ["guess the elo league of legends", "guess the rank league of legends", "devine le rang lol"],
+  },
+  "rocket-league": {
+    twitchGameId: "30921", subreddits: ["RocketLeague"],
+    youtubeQueries: ["guess my rank rocket league", "devine mon rang rocket league", "what rank am i rocket league", "rocket league ranked clip"],
+    youtubeEpisodeQueries: ["guess the rank rocket league", "rocket league rank guess"],
+  },
+  valorant: {
+    twitchGameId: "516575", subreddits: ["VALORANT"],
+    youtubeQueries: ["guess my rank valorant", "devine mon rang valorant", "what rank am i valorant", "valorant ranked clip"],
+    youtubeEpisodeQueries: ["guess the rank valorant", "valorant rank guess"],
+  },
+  cs2: {
+    twitchGameId: "32399", subreddits: ["GlobalOffensive"],
+    youtubeQueries: ["guess my rank cs2", "guess my premier rating cs2", "what rank am i cs2", "cs2 premier clip"],
+    youtubeEpisodeQueries: ["guess the rank cs2", "guess the premier rating cs2"],
+  },
 };
 
-/** Vidéo YouTube trouvée : jusqu'à 3 minutes (format court) ; l'administration choisit un passage de 5 s à 1 min */
+/** Vidéo YouTube courte : jusqu'à 3 minutes ; l'administration choisit un passage de 5 s à 1 min */
 export const SCOUT_YOUTUBE_MAX_SEC = 180;
+/** Épisode « guess the rank » : jusqu'à 2 heures, plusieurs passages (un par clip de l'épisode) */
+export const SCOUT_YOUTUBE_EPISODE_MAX_SEC = 2 * 3600;
+
+/** Vidéo YouTube plus longue qu'une vidéo courte : épisode dont on ajoute plusieurs passages */
+export function isEpisode(f: { source: ScoutSource; durationSec: number | null }): boolean {
+  return f.source === "YOUTUBE" && f.durationSec !== null && f.durationSec > SCOUT_YOUTUBE_MAX_SEC;
+}
 
 /** Code du lien d'invitation (base64url, 24 octets aléatoires) */
 export const ScoutInviteCode = z.string().regex(/^[A-Za-z0-9_-]{32}$/, "Invitation invalide.");
@@ -62,6 +94,8 @@ export type ScoutFound = {
   durationSec: number | null;
   views: number;
   publishedAt: Date;
+  /** YouTube : description et mots-clés (rang éventuellement cité, jamais affiché aux joueurs) */
+  details?: string;
 };
 
 /** Raisons d'exclure définitivement un auteur : caméra sur ses clips, créateur connu, autre */
@@ -117,6 +151,7 @@ export type YouTubeVideo = {
   id: string;
   snippet: {
     title: string; channelId: string; channelTitle: string; publishedAt: string; liveBroadcastContent?: string;
+    description?: string; tags?: string[];
     defaultAudioLanguage?: string; defaultLanguage?: string; thumbnails?: Record<string, { url: string } | undefined>;
   };
   contentDetails: { duration: string };
@@ -135,7 +170,7 @@ export function isoDurationSec(d: string): number | null {
  * Le titre demande de deviner le rang du joueur (« guess my rank », « devine mon elo », « what rank am I »…) : le rang est
  * alors dévoilé dans la vidéo (fin, description ou commentaire épinglé) et n'apparaît pas dans le titre.
  */
-const GUESS_WORDS = /\b(guess (my|the|his|her|their) (rank|elo|rating|premier)|guess (the )?rank|devine(z)? (mon|le|son) (rang|elo|niveau)|quel (est )?(mon|son) (rang|elo)|what (rank|elo) (am i|is (he|she|this))|what s my (rank|elo)|rank guess(ing|er)?)\b/;
+const GUESS_WORDS = /\b(guess (my|the|his|her|their|this) (rank|elo|rating|premier|level)|guess (the )?rank|devine(z)? (mon|le|son|ce) (rang|elo|niveau)|quel (est )?(mon|son|le) (rang|elo)|what (rank|elo|level) (am i|is (he|she|this|it))|what s (my|his|her|their) (rank|elo)|rank guess(ing|er)?|adivina (mi|el|su) (rango|elo)|qual (e )?(o )?(meu|seu) (rank|elo)|rate (my|meinen) (rank|rang))\b/;
 
 export function asksForRank(title: string): boolean {
   return GUESS_WORDS.test(fold(title).replace(/[^a-z0-9]+/g, " "));
@@ -160,6 +195,7 @@ export function fromYouTube(v: YouTubeVideo): ScoutFound | null {
     durationSec: isoDurationSec(v.contentDetails.duration),
     views: Number(v.statistics?.viewCount ?? 0) || 0,
     publishedAt: new Date(v.snippet.publishedAt),
+    details: [v.snippet.description ?? "", ...(v.snippet.tags ?? [])].join(" ").slice(0, 5000),
   };
 }
 
@@ -224,7 +260,7 @@ export function mentionsCamera(title: string): boolean {
  */
 export function keepFound(f: ScoutFound, filters: ScoutFilters): boolean {
   if (mentionsCamera(f.title)) return false;
-  const max = f.source === "YOUTUBE" ? SCOUT_YOUTUBE_MAX_SEC : CLIP_MAX_SEC;
+  const max = f.source === "YOUTUBE" ? SCOUT_YOUTUBE_EPISODE_MAX_SEC : CLIP_MAX_SEC;
   if (f.durationSec === null || f.durationSec < CLIP_MIN_SEC || f.durationSec > max) return false;
   if (f.views < filters.minViews) return false;
   if (filters.languages.length && f.language && !filters.languages.includes(f.language.toLowerCase().slice(0, 2))) return false;
@@ -233,15 +269,41 @@ export function keepFound(f: ScoutFound, filters: ScoutFilters): boolean {
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-/** Rang cité dans le titre (nom d'un palier du jeu en mot entier), le plus long d'abord ; null si aucun */
-export function rankHint(title: string, tiers: string[]): string | null {
-  const t = ` ${fold(title).replace(/[^a-z0-9]+/g, " ")} `;
+/**
+ * Rangs cités dans un texte (noms de paliers du jeu en mots entiers), le plus long d'abord ; un nom contenu dans un plus
+ * long déjà trouvé (« Champion » dans « Grand Champion ») n'est pas compté une seconde fois
+ */
+export function rankHints(text: string, tiers: string[]): string[] {
+  let t = ` ${fold(text).replace(/[^a-z0-9]+/g, " ")} `;
+  const found: string[] = [];
   const sorted = [...new Set(tiers)].sort((a, b) => b.length - a.length);
   for (const tier of sorted) {
     const k = fold(tier).replace(/[^a-z0-9]+/g, " ").trim();
-    if (k && t.includes(` ${k} `)) return tier;
+    if (!k || !t.includes(` ${k} `)) continue;
+    found.push(tier);
+    t = t.split(` ${k} `).join("  ");
   }
-  return null;
+  return found;
+}
+
+/** Rang cité dans le titre (nom d'un palier du jeu en mot entier), le plus long d'abord ; null si aucun */
+export function rankHint(title: string, tiers: string[]): string | null {
+  return rankHints(title, tiers)[0] ?? null;
+}
+
+/**
+ * Vidéo YouTube gardée ou non, avec le rang suggéré à l'administration. Le titre ne doit jamais citer de rang (le lecteur
+ * intégré l'affiche), sauf pour un épisode (plus de 3 min), gardé si c'est une émission « guess the rank ». Vidéo courte : le titre demande
+ * de deviner le rang, ou la description cite un seul rang (une liste de rangs en mots-clés ne dit rien).
+ */
+export function youtubeVerdict(f: Pick<ScoutFound, "source" | "title" | "durationSec" | "details">, tiers: string[]): { keep: boolean; hint: string | null } {
+  const asks = asksForRank(f.title);
+  // Épisode : plusieurs clips, des rangs dans le titre (« de Fer à Radiant ») ne dévoilent celui d'aucun clip
+  if (isEpisode(f)) return { keep: asks, hint: null };
+  if (rankHint(f.title, tiers)) return { keep: false, hint: null };
+  const described = rankHints(f.details ?? "", tiers);
+  const hint = described.length === 1 ? described[0]! : null;
+  return { keep: asks || !!hint, hint };
 }
 
 /** Classement de la sélection quotidienne : popularité (log) et fraîcheur (seuls les clips au rang connu sont classés) */
@@ -325,6 +387,8 @@ export const ScoutCandidateDto = z.object({
   rankHint: z.string().nullable(),
   /** Vidéo YouTube publique : ajout direct possible (lecteur intégré, passage choisi, auteur crédité) */
   importable: z.boolean(),
+  /** Épisode « guess the rank » : plusieurs passages ajoutables, un par clip de l'épisode */
+  episode: z.boolean(),
   shortlistedOn: z.string().nullable(),
   status: ScoutStatus,
   contactedAt: z.string().nullable(),
@@ -373,7 +437,7 @@ export type ScoutInvitationDto = z.infer<typeof ScoutInvitationDto>;
  */
 export const ScoutImportInput = z.object({
   rankId: z.string().uuid(),
-  startSec: z.number().int().min(0).max(SCOUT_YOUTUBE_MAX_SEC),
+  startSec: z.number().int().min(0).max(SCOUT_YOUTUBE_EPISODE_MAX_SEC),
   durationSec: z.number().min(CLIP_MIN_SEC).max(CLIP_MAX_SEC),
   difficulty: z.number().int().min(1).max(5).default(3),
   inGamePseudo: z.string().trim().min(1).max(32).optional(),

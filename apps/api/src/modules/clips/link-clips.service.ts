@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
-import { clipLinkKey, clipLinkPageUrl, rankHint, type ClipLinkProvider } from "@ranksight/shared";
+import { asksForRank, clipLinkKey, clipLinkPageUrl, rankHints, type ClipLinkProvider } from "@ranksight/shared";
 import { AuditService } from "../../common/audit/audit.module.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { ClipLinkCheckService } from "./clip-link-check.service.js";
@@ -19,6 +19,8 @@ export type LinkClipInput = {
   creditUrl?: string;
   /** Titre déjà connu (recherche YouTube) ; sinon lu chez le fournisseur */
   title?: string;
+  /** Passage d'un épisode « guess the rank » (plusieurs clips) : des rangs dans son titre ne désignent aucun clip */
+  episode?: boolean;
 };
 
 /**
@@ -48,7 +50,10 @@ export class LinkClipsService {
       throw new BadRequestException("Cette vidéo n'est plus disponible : supprimée, privée ou intégration désactivée par son auteur.");
     }
     const title = b.title ?? info.title;
-    const hint = title ? rankHint(title, rank.game.ranks.flatMap((r) => [r.tier, r.name])) : null;
+    const hints = title ? rankHints(title, rank.game.ranks.flatMap((r) => [r.tier, r.name])) : [];
+    // Émission « guess the rank » dont le titre cite plusieurs rangs (« de Fer à Radiant ») : aucun clip n'est désigné
+    const show = b.episode || (!!title && asksForRank(title) && hints.length >= 2);
+    const hint = show ? null : hints[0];
     if (hint) {
       throw new BadRequestException(`Le titre de la vidéo (« ${title} ») donne le rang (${hint}) : il s'affiche dans le lecteur. Choisis une autre vidéo.`);
     }

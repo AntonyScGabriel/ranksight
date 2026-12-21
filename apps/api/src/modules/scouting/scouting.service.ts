@@ -3,7 +3,7 @@ import { BadRequestException, ConflictException, Inject, Injectable, Logger, Not
 import { Cron } from "@nestjs/schedule";
 import type { Redis } from "ioredis";
 import {
-  GAME_SLUGS, SCOUT_GAME_SOURCES, SCOUT_STATUSES, asksForRank, keepFound, parseClipLink, rankHint, redditComposeUrl, scoutMessage, scoutScore, tooKnown,
+  GAME_SLUGS, SCOUT_GAME_SOURCES, SCOUT_STATUSES, isEpisode, keepFound, parseClipLink, rankHint, youtubeVerdict, redditComposeUrl, scoutMessage, scoutScore, tooKnown,
   type GameSlug, type ScoutCandidateDto, type ScoutExcludeReason, type ScoutExcludedAuthorDto, type ScoutFound, type ScoutImportInput, type ScoutInvitationDto,
   type ScoutMessageDto, type ScoutOverviewDto, type ScoutStatus,
 } from "@ranksight/shared";
@@ -119,18 +119,20 @@ export class ScoutingService {
           }
         }
         if (this.sources.youtubeReady) {
-          await this.sources.youtubeVideos(where.youtubeQueries, new Date(now.getTime() - env().SCOUTING_DAYS * DAY_MS))
+          await this.sources.youtubeVideos(where.youtubeQueries, new Date(now.getTime() - env().SCOUTING_DAYS * DAY_MS), "short", now)
+            .then((f) => batch.push(...f), (e: Error) => errors.push(`${game.name} · ${e.message}`));
+          await this.sources.youtubeVideos(where.youtubeEpisodeQueries, new Date(now.getTime() - env().SCOUTING_YOUTUBE_EPISODE_DAYS * DAY_MS), "any", now)
             .then((f) => batch.push(...f), (e: Error) => errors.push(`${game.name} · ${e.message}`));
         }
         found += batch.length;
         const tiers = [...new Set(game.ranks.flatMap((r) => [r.tier, r.name]))];
         // Twitch et Reddit : seuls les clips dont le titre donne le rang sont gardés (rang inconnu = écarté).
-        // YouTube : l'inverse, le titre demande de deviner le rang (dévoilé dans la vidéo) et ne le donne pas, car le
-        // lecteur intégré l'affiche. Caméra annoncée : écarté partout.
+        // YouTube : le titre ne donne pas le rang (le lecteur intégré l'affiche) ; voir youtubeVerdict. Caméra annoncée :
+        // écarté partout.
         let kept = batch
           .filter((f) => keepFound(f, filters) && !excluded.has(`${f.source}:${f.authorKey}`))
-          .map((f) => ({ f, hint: rankHint(f.title, tiers) }))
-          .filter((k) => (k.f.source === "YOUTUBE" ? !k.hint && asksForRank(k.f.title) : !!k.hint));
+          .map((f) => (f.source === "YOUTUBE" ? { f, ...youtubeVerdict(f, tiers) } : { f, hint: rankHint(f.title, tiers), keep: true }))
+          .filter((k) => k.keep && (k.f.source === "YOUTUBE" || !!k.hint));
         // Créateurs connus écartés : partenaires Twitch et chaînes au-delà du nombre d'abonnés maximum
         const twitchIds = kept.map((k) => k.f.authorId).filter((id): id is string => !!id && !followers.has(id));
         if (twitchIds.length && known.maxFollowers > 0 && followersAvailable) {
@@ -281,7 +283,8 @@ export class ScoutingService {
   async importCandidate(id: string, input: ScoutImportInput, actorId: string): Promise<ScoutCandidateDto> {
     const c = await this.get(id);
     if (c.source !== "YOUTUBE") throw new BadRequestException("Seules les vidéos YouTube s'ajoutent directement ; pour Twitch et Reddit, demande l'accord de l'auteur.");
-    if (c.status === "SUBMITTED" || c.status === "IMPORTED") throw new ConflictException("Cette vidéo est déjà dans « Clips ».");
+    // Épisode « guess the rank » : un passage par clip de l'épisode, ajoutés un par un
+    if (c.status === "SUBMITTED" || (c.status === "IMPORTED" && !isEpisode(c))) throw new ConflictException("Cette vidéo est déjà dans « Clips ».");
     const link = parseClipLink(c.url);
     if (!link) throw new BadRequestException("Lien YouTube illisible.");
     if (c.durationSec !== null && input.startSec + input.durationSec > c.durationSec + 1) {
@@ -290,6 +293,7 @@ export class ScoutingService {
     const clip = await this.linkClips.create(actorId, {
       gameId: c.gameId, rankId: input.rankId, provider: "YOUTUBE", videoId: link.videoId, startSec: input.startSec, durationSec: input.durationSec,
       difficulty: input.difficulty, inGamePseudo: input.inGamePseudo, proofUrl: c.url, creditName: c.authorName, creditUrl: c.authorUrl, title: c.title,
+      episode: isEpisode(c),
     });
     const updated = await this.prisma.scoutCandidate.update({
       where: { id },
@@ -355,7 +359,8 @@ export class ScoutingService {
       views: c.views,
       publishedAt: c.publishedAt.toISOString(),
       rankHint: c.rankHint,
-      importable: c.source === "YOUTUBE" && !["SUBMITTED", "IMPORTED"].includes(c.status),
+      importable: c.source === "YOUTUBE" && c.status !== "SUBMITTED" && (c.status !== "IMPORTED" || isEpisode(c)),
+      episode: isEpisode(c),
       shortlistedOn: c.shortlistedOn?.toISOString().slice(0, 10) ?? null,
       status: c.status,
       contactedAt: c.contactedAt?.toISOString() ?? null,

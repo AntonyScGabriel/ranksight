@@ -666,9 +666,16 @@ utilisent, ce qui permet de voir les photos depuis un téléphone. Une photo int
   d'ensemble. « Supprimer les indisponibles » (administrateurs) les supprime d'un coup, pour Medal, YouTube ou les deux.
 - **Filtre « Source »** de la page « Clips » : fichier, YouTube, Medal, indisponibles (avec le nombre de clips de chaque).
 - **Recherche de clips** (administrateurs, « Recherche de clips ») : API officielles uniquement.
-  - YouTube (`YOUTUBE_API_KEY`, clé « YouTube Data API v3 », quota gratuit suffisant) : vidéos courtes, publiques et
-    intégrables où le joueur demande de deviner son rang (« guess my rank », « devine mon rang »), rang absent du titre.
+  - YouTube (`YOUTUBE_API_KEY`, clé « YouTube Data API v3 », quota gratuit suffisant) : vidéos publiques et intégrables,
+    rang jamais cité dans le titre (le lecteur l'affiche) :
+    - vidéos courtes où le joueur demande de deviner son rang (« guess my rank », « devine mon rang », « adivina mi
+      rango »…) ;
+    - vidéos courtes dont la description ou les mots-clés citent un seul rang (rang proposé, à vérifier) ;
+    - épisodes d'émissions « guess the rank » / « guess the elo » (jusqu'à 2 h, publiés depuis
+      `SCOUTING_YOUTUBE_EPISODE_DAYS` jours, 730 par défaut) : « Découper l'épisode » ajoute chaque clip de l'épisode
+      comme un passage arrêté avant la révélation du rang, un par un (le début du suivant est proposé).
     « Ajouter directement » : rang vérifié dans la vidéo, passage choisi avant la révélation, aperçu, publication.
+    Environ 35 recherches par jour pour 4 jeux (3 500 unités sur les 10 000 du quota gratuit).
   - Twitch et Reddit : clips dont le titre donne le rang ; demande d'accord à l'auteur avec un lien d'invitation.
 
 ## Stockage des vidéos

@@ -109,6 +109,8 @@ const EnvSchema = z.object({
   /** Jeux concernés (slugs séparés par des virgules) */
   /** Jours remontés à chaque recherche (clips Twitch créés pendant cette période) */
   SCOUTING_DAYS: z.coerce.number().int().min(1).max(60).default(14),
+  /** YouTube : période de recherche des épisodes « guess the rank » (jours) ; ils restent jouables longtemps */
+  SCOUTING_YOUTUBE_EPISODE_DAYS: z.coerce.number().int().min(1).max(3650).default(730),
   /** Clips Twitch lus au plus par jeu et par recherche (pages de 100) */
   SCOUTING_MAX_CLIPS: z.coerce.number().int().min(100).max(2000).default(1000),
   SCOUTING_GAMES: z.string().default("lol,rocket-league").transform((s) => s.split(",").map((g) => g.trim()).filter(Boolean)),

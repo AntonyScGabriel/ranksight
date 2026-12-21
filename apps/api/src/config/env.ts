@@ -69,7 +69,17 @@ const EnvSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((v) => v === "true"),
-  // Recherche de clips (administration) : API officielles Twitch et Reddit. Clés vides = source « Non configurée ».
+  /**
+   * Vérification chaque nuit (5 h 20 UTC) que les vidéos des clips à lien sont toujours en ligne chez YouTube et Medal :
+   * une vidéo supprimée n'est plus tirée dans les parties et se supprime depuis l'administration
+   */
+  LINK_CHECK_DAILY: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((v) => v === "true"),
+  // Recherche de clips (administration) : API officielles Twitch, Reddit et YouTube. Clés vides = source « Non configurée ».
+  /** Clé d'API YouTube Data v3 (console.cloud.google.com → API YouTube Data v3 → Identifiants → Clé API), lecture seule */
+  YOUTUBE_API_KEY: z.string().default(""),
   /** Application Twitch (dev.twitch.tv/console) : jeton d'application, aucun compte utilisateur */
   TWITCH_CLIENT_ID: z.string().default(""),
   TWITCH_CLIENT_SECRET: z.string().default(""),
@@ -99,6 +109,8 @@ const EnvSchema = z.object({
   /** Jeux concernés (slugs séparés par des virgules) */
   /** Jours remontés à chaque recherche (clips Twitch créés pendant cette période) */
   SCOUTING_DAYS: z.coerce.number().int().min(1).max(60).default(14),
+  /** YouTube : période de recherche des épisodes « guess the rank » (jours) ; ils restent jouables longtemps */
+  SCOUTING_YOUTUBE_EPISODE_DAYS: z.coerce.number().int().min(1).max(3650).default(730),
   /** Clips Twitch lus au plus par jeu et par recherche (pages de 100) */
   SCOUTING_MAX_CLIPS: z.coerce.number().int().min(100).max(2000).default(1000),
   SCOUTING_GAMES: z.string().default("lol,rocket-league").transform((s) => s.split(",").map((g) => g.trim()).filter(Boolean)),

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useVideoPlayer, VideoView, type VideoPlayer } from "expo-video";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -151,6 +151,12 @@ export function Round({
               Joueur du clip : <Text style={{ color: colors.ink, fontWeight: "700" }}>{result.clipPlayer.inGamePseudo}</Text>
               {result.clipPlayer.platform ? ` · ${PLATFORM_LABEL[result.clipPlayer.platform as Platform] ?? result.clipPlayer.platform}` : ""}
               {result.clipPlayer.region ? ` · ${REGION_LABEL[result.clipPlayer.region as Region] ?? result.clipPlayer.region}` : ""}
+            </Text>
+          )}
+          {result.clipCredit && (
+            <Text style={{ color: colors.muted }} onPress={() => void Linking.openURL(result.clipCredit!.url)}>
+              Vidéo de <Text style={{ color: colors.ink, fontWeight: "700", textDecorationLine: "underline" }}>{result.clipCredit.name}</Text>
+              {` sur ${result.clipCredit.provider === "YOUTUBE" ? "YouTube" : "Medal"} ↗`}
             </Text>
           )}
           {result.winStreak > 1 && <Text style={{ color: colors.success }}>{result.winStreak} victoires d&apos;affilée</Text>}

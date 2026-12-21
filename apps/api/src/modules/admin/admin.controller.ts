@@ -5,6 +5,7 @@ import type { z } from "zod";
 import { CurrentUser, type AuthUser } from "../../common/decorators/current-user.decorator.js";
 import { Roles } from "../../common/decorators/roles.decorator.js";
 import { ZodPipe } from "../../common/pipes/zod.pipe.js";
+import { Throttle } from "@nestjs/throttler";
 import { PlayerHistoryQuery } from "@ranksight/shared";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { AdminService } from "./admin.service.js";
@@ -12,8 +13,8 @@ import { PlayerHistoryService } from "./player-history.service.js";
 import { MfaService } from "../auth/mfa.service.js";
 import { AuthService } from "../auth/auth.service.js";
 import {
-  AchievementBody, ConfirmTriageBody, CreateClipBody, ResetStatsBody, ResolveReportBody, ReviewClipBody, ScheduleDailyBody, UpdateUserBody,
-  UploadUrlBody,
+  AchievementBody, ClipKindFilter, ConfirmTriageBody, CreateClipBody, CreateLinkClipBody, LinkProviderBody, ResetStatsBody, ResolveReportBody,
+  ReviewClipBody, ScheduleDailyBody, UpdateUserBody, UploadUrlBody,
 } from "./admin.dto.js";
 
 /**
@@ -43,12 +44,32 @@ export class AdminController {
     return this.admin.createClip(u.sub, b);
   }
 
+  /** POST /v1/admin/clips/link — clip publié directement à partir d'un lien YouTube ou Medal public */
+  @Post("clips/link")
+  createLinkClip(@CurrentUser() u: AuthUser, @Body(new ZodPipe(CreateLinkClipBody)) b: z.infer<typeof CreateLinkClipBody>) {
+    return this.admin.createLinkClip(u.sub, b);
+  }
+
+  /** POST /v1/admin/clips/check-links — { provider? } : vérifie maintenant que les vidéos des clips à lien sont en ligne */
+  @Post("clips/check-links") @HttpCode(200)
+  @Throttle({ default: { ttl: 60_000, limit: 3 } })
+  checkLinks(@CurrentUser() u: AuthUser, @Body(new ZodPipe(LinkProviderBody)) b: z.infer<typeof LinkProviderBody>) {
+    return this.admin.checkLinks(u.sub, b?.provider);
+  }
+
+  /** POST /v1/admin/clips/delete-unavailable — { provider? } : supprime les clips dont la vidéo n'est plus en ligne */
+  @Roles("ADMIN") @Post("clips/delete-unavailable") @HttpCode(200)
+  deleteUnavailable(@CurrentUser() u: AuthUser, @Body(new ZodPipe(LinkProviderBody)) b: z.infer<typeof LinkProviderBody>) {
+    return this.admin.deleteUnavailable(u.sub, b?.provider);
+  }
+
   @Get("clips")
   listClips(
     @Query("status") status = "PENDING_REVIEW",
     @Query("page", new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query("game") game?: string,
-  ) { return this.admin.listClips(status, page, game); }
+    @Query("kind", new ZodPipe(ClipKindFilter)) kind?: z.infer<typeof ClipKindFilter>,
+  ) { return this.admin.listClips(status, page, game, kind); }
 
   @Get("clips/:id")
   clip(@Param("id", ParseUUIDPipe) id: string) { return this.admin.clipDetail(id); }

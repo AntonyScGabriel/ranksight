@@ -3,18 +3,20 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  GAME_NAMES, GAME_SLUGS, SCOUT_EXCLUDE_REASON_LABEL, SCOUT_SOURCE_LABEL, SCOUT_STATUSES, SCOUT_STATUS_LABEL,
-  type ScoutCandidateDto, type ScoutExcludeReason, type ScoutExcludedAuthorDto, type ScoutMessageDto, type ScoutOverviewDto, type ScoutStatus,
+  CLIP_DURATION_LABEL, CLIP_MAX_SEC, CLIP_MIN_SEC, GAME_NAMES, GAME_SLUGS, SCOUT_EXCLUDE_REASON_LABEL, SCOUT_SOURCE_LABEL, SCOUT_STATUSES, SCOUT_STATUS_LABEL,
+  clipEmbedUrl, formatClipClock, parseClipClock, parseClipLink,
+  type GameDto, type ScoutCandidateDto, type ScoutExcludeReason, type ScoutExcludedAuthorDto, type ScoutMessageDto, type ScoutOverviewDto, type ScoutStatus,
 } from "@ranksight/shared";
-import { adminFetch } from "@/lib/api";
+import { API, adminFetch } from "@/lib/api";
 
 const fmt = (d: string) => new Date(d).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 
 /**
- * Recherche de clips sur Twitch et Reddit (API officielles). Chaque jour, une courte sélection par jeu ; pour chaque clip,
- * une demande d'accord prête à envoyer à son auteur, avec un lien d'invitation. Un clip n'entre dans RankSight que si
- * l'auteur le propose lui-même avec ce lien : il passe alors la validation habituelle dans « Clips ».
+ * Recherche de clips sur Twitch, Reddit et YouTube (API officielles). Chaque jour, une courte sélection par jeu.
+ * Twitch / Reddit : demande d'accord prête à envoyer à l'auteur, avec un lien d'invitation ; le clip n'entre dans
+ * RankSight que si l'auteur le propose lui-même. YouTube : vidéos « guess my rank » publiques, ajoutables directement
+ * (lecteur intégré de YouTube, passage choisi, rang vérifié dans la vidéo, auteur crédité).
  */
 export default function ScoutingPage() {
   const [overview, setOverview] = useState<ScoutOverviewDto | null>(null);
@@ -27,6 +29,9 @@ export default function ScoutingPage() {
   const [info, setInfo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [excluded, setExcluded] = useState<ScoutExcludedAuthorDto[]>([]);
+  const [games, setGames] = useState<GameDto[]>([]);
+  const [importing, setImporting] = useState<string | null>(null);
+  useEffect(() => { fetch(`${API}/games`).then((r) => r.json()).then(setGames, () => undefined); }, []);
 
   const load = useCallback(() => {
     adminFetch<ScoutOverviewDto>("/scouting").then(setOverview, (e: Error) => setError(e.message));
@@ -96,18 +101,21 @@ export default function ScoutingPage() {
     window.open(url, "_blank", "noopener,noreferrer");
   };
 
-  const none = overview && !overview.sources.twitch && !overview.sources.reddit;
+  const none = overview && !overview.sources.twitch && !overview.sources.reddit && !overview.sources.youtube;
 
   return (
     <div className="space-y-6">
       <header className="space-y-2">
         <h1 className="font-display text-2xl font-bold">Recherche de clips</h1>
         <p className="text-sm text-muted">
-          Clips de gameplay trouvés sur Twitch et Reddit par leurs API officielles, seulement quand le titre donne le rang (rang inconnu ou caméra
-          annoncée, chaînes partenaires Twitch ou trop suivies : écartés d&apos;office). Vérifie la vignette : « Caméra visible » ou « Créateur connu »
-          écarte le clip et exclut son auteur pour toujours. Rien n&apos;est téléchargé ni publié : pour chaque clip retenu, envoie une
-          demande d&apos;accord à son auteur. S&apos;il est d&apos;accord, il propose lui-même son clip avec le lien d&apos;invitation (en indiquant son vrai
-          rang), puis le clip passe la validation habituelle. Sans réponse ou en cas de refus, le clip n&apos;est jamais utilisé.
+          <b>YouTube</b> : vidéos courtes publiques où le joueur demande de deviner son rang (« guess my rank »), rang dévoilé dans la vidéo et absent
+          du titre. Regarde-la jusqu&apos;au bout (ou lis la description) pour connaître le rang, puis « Ajouter directement » : choisis un passage de
+          gameplay de {CLIP_DURATION_LABEL} avant la révélation. Le clip est lu avec le lecteur intégré de YouTube (rien n&apos;est téléchargé), publié
+          aussitôt et crédité à la chaîne après la réponse des joueurs ; jamais repris sur nos réseaux sociaux.
+          <br />
+          <b>Twitch et Reddit</b> : clips dont le titre donne le rang (caméra annoncée, chaînes partenaires Twitch ou trop suivies : écartés d&apos;office).
+          Pour chaque clip retenu, envoie une demande d&apos;accord à son auteur ; s&apos;il est d&apos;accord, il propose lui-même son clip avec le lien
+          d&apos;invitation. « Caméra visible » ou « Créateur connu » écarte le clip et exclut son auteur pour toujours.
         </p>
       </header>
 
@@ -116,6 +124,7 @@ export default function ScoutingPage() {
           <p>
             Twitch : <b className={overview.sources.twitch ? "text-success" : "text-muted"}>{overview.sources.twitch ? "configuré" : "non configuré"}</b>
             {" · "}Reddit : <b className={overview.sources.reddit ? "text-success" : "text-muted"}>{overview.sources.reddit ? "configuré" : "non configuré"}</b>
+            {" · "}YouTube : <b className={overview.sources.youtube ? "text-success" : "text-muted"}>{overview.sources.youtube ? "configuré" : "non configuré"}</b>
             {" · "}Recherche automatique : {overview.dailyEnabled ? "chaque jour à 8 h" : "désactivée"} · {overview.perGame} clips par jeu et par jour · {overview.maxClips} clips Twitch lus par jeu sur les {overview.days} derniers jours
           </p>
           {overview.lastRun && (
@@ -127,8 +136,9 @@ export default function ScoutingPage() {
           )}
           {none && (
             <p className="text-xs text-muted">
-              Ajoute TWITCH_CLIENT_ID et TWITCH_CLIENT_SECRET (application créée sur dev.twitch.tv/console) et, si Reddit a approuvé ton accès à son
-              API, REDDIT_CLIENT_ID et REDDIT_CLIENT_SECRET dans la configuration de l&apos;API, puis redémarre-la.
+              Ajoute YOUTUBE_API_KEY (clé « YouTube Data API v3 » créée sur console.cloud.google.com), TWITCH_CLIENT_ID et TWITCH_CLIENT_SECRET
+              (application créée sur dev.twitch.tv/console) et, si Reddit a approuvé ton accès à son API, REDDIT_CLIENT_ID et REDDIT_CLIENT_SECRET dans la
+              configuration de l&apos;API, puis redémarre-la.
             </p>
           )}
           <button onClick={search} disabled={searching || !!none} className="btn-primary !py-1.5 text-xs">
@@ -177,12 +187,40 @@ export default function ScoutingPage() {
                   </p>
                   <p className="text-xs">
                     Auteur : <a href={c.authorUrl} target="_blank" rel="noreferrer" className="underline">{c.authorName}</a>
-                    {c.rankHint && <span className="ml-2 rounded bg-surface px-1.5 py-0.5">Rang dans le titre : {c.rankHint}</span>}
+                    {c.rankHint && (
+                      <span className="ml-2 rounded bg-surface px-1.5 py-0.5">
+                        {c.source === "YOUTUBE" ? "Rang cité dans la description (à vérifier)" : "Rang dans le titre"} : {c.rankHint}
+                      </span>
+                    )}
+                    {c.source === "YOUTUBE" && !c.rankHint && (
+                      <span className="ml-2 rounded bg-surface px-1.5 py-0.5">
+                        {c.episode ? "Épisode « guess the rank » : plusieurs clips, rang dévoilé après chacun" : "Rang dévoilé dans la vidéo : à vérifier"}
+                      </span>
+                    )}
                   </p>
                   {c.contactedAt && <p className="text-xs text-muted">Demande envoyée le {fmt(c.contactedAt)}</p>}
                   {c.note && <p className="text-xs text-muted">Note : {c.note}</p>}
                 </div>
               </div>
+
+              {c.status === "IMPORTED" && c.clipId && !c.episode && (
+                <p className="text-xs">
+                  Ajouté directement le {c.answeredAt ? fmt(c.answeredAt) : "—"} : il est dans <Link href="/clips" className="underline">Clips</Link> (acceptés).
+                </p>
+              )}
+
+              {importing === c.id && (
+                <ImportForm
+                  candidate={c}
+                  ranks={games.find((g) => g.slug === c.game.slug)?.ranks ?? []}
+                  onCancel={() => setImporting(null)}
+                  onDone={() => {
+                    if (!c.episode) setImporting(null);
+                    setInfo(c.episode ? "Passage ajouté : il fait maintenant partie des défis. Tu peux ajouter le clip suivant de l'épisode." : "Clip ajouté : il fait maintenant partie des défis.");
+                    load();
+                  }}
+                />
+              )}
 
               {c.status === "SUBMITTED" && c.clipId && (
                 <p className="text-xs">
@@ -205,10 +243,22 @@ export default function ScoutingPage() {
                 </div>
               )}
 
-              {c.status !== "SUBMITTED" && (
+              {c.status === "IMPORTED" && c.episode && importing !== c.id && (
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span>Des clips de cet épisode sont dans <Link href="/clips" className="underline">Clips</Link>.</span>
+                  <button onClick={() => { setOpen(null); setImporting(c.id); }} className="btn-primary !py-1.5 text-xs">Ajouter un autre clip de l&apos;épisode</button>
+                </div>
+              )}
+
+              {c.status !== "SUBMITTED" && c.status !== "IMPORTED" && (
                 <div className="flex flex-wrap items-center gap-2">
+                  {c.importable && importing !== c.id && (
+                    <button onClick={() => { setOpen(null); setImporting(c.id); }} className="btn-primary !py-1.5 text-xs">
+                      {c.episode ? "Découper l'épisode" : "Ajouter directement"}
+                    </button>
+                  )}
                   {(c.status === "NEW" || c.status === "CONTACTED") && open?.id !== c.id && (
-                    <button onClick={() => prepare(c.id)} className="btn-primary !py-1.5 text-xs">
+                    <button onClick={() => prepare(c.id)} className={`${c.importable ? "btn-ghost" : "btn-primary"} !py-1.5 text-xs`}>
                       {c.status === "NEW" ? "Préparer la demande d'accord" : "Revoir le message"}
                     </button>
                   )}
@@ -254,6 +304,87 @@ export default function ScoutingPage() {
           </ul>
         </details>
       )}
+    </div>
+  );
+}
+
+/**
+ * Ajout direct d'une vidéo YouTube repérée : rang vérifié dans la vidéo, passage de gameplay choisi avant la révélation,
+ * aperçu de ce que verront les joueurs
+ */
+function ImportForm({ candidate, ranks, onCancel, onDone }: {
+  candidate: ScoutCandidateDto; ranks: { id: string; name: string }[]; onCancel: () => void; onDone: () => void;
+}) {
+  const [rankId, setRankId] = useState(ranks.find((r) => r.name === candidate.rankHint)?.id ?? "");
+  const [start, setStart] = useState("0:00");
+  const [duration, setDuration] = useState(String(Math.min(CLIP_MAX_SEC, Math.max(CLIP_MIN_SEC, Math.floor((candidate.durationSec ?? 30) * 0.6)))));
+  const [added, setAdded] = useState(0);
+  const [difficulty, setDifficulty] = useState(3);
+  const [pseudo, setPseudo] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const videoId = parseClipLink(candidate.url)?.videoId;
+  const startSec = parseClipClock(start);
+  const durationSec = Number(duration.replace(",", "."));
+  const ok = !!rankId && startSec !== null && Number.isFinite(durationSec) && durationSec >= CLIP_MIN_SEC && durationSec <= CLIP_MAX_SEC;
+
+  const submit = async () => {
+    if (!ok) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await adminFetch(`/scouting/candidates/${candidate.id}/import`, {
+        method: "POST",
+        body: JSON.stringify({ rankId, startSec, durationSec, difficulty, inGamePseudo: pseudo.trim() || undefined }),
+      });
+      setAdded((n) => n + 1);
+      if (candidate.episode) {
+        // Clip suivant de l'épisode : rang à choisir de nouveau, début à reprendre après ce passage
+        setRankId("");
+        setStart(formatClipClock((startSec ?? 0) + durationSec));
+      }
+      onDone();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3 rounded-lg border border-white/10 p-3">
+      {candidate.episode ? (
+        <p className="text-xs text-muted">
+          Épisode de {candidate.durationSec ? formatClipClock(candidate.durationSec) : "durée inconnue"} : regarde-le sur YouTube et note, pour chaque clip,
+          le moment où il commence et le rang dévoilé. Ajoute chaque clip comme un passage qui s&apos;arrête avant la révélation (et avant que l&apos;animateur
+          ne dise le rang). {added > 0 && `${added} passage${added > 1 ? "s" : ""} ajouté${added > 1 ? "s" : ""} depuis l'ouverture.`}
+        </p>
+      ) : (
+        <p className="text-xs text-muted">
+          Regarde la vidéo en entier sur YouTube pour connaître le rang réel, puis choisis un passage de gameplay qui ne le montre pas (avant la révélation).
+          Vidéo de {candidate.durationSec ? `${Math.round(candidate.durationSec)} s` : "durée inconnue"}.
+        </p>
+      )}
+      <div className="grid gap-2 sm:grid-cols-4">
+        <select value={rankId} onChange={(e) => setRankId(e.target.value)} aria-label="Rang réel" className="input !py-1.5 text-xs sm:col-span-2">
+          <option value="">Rang réel du joueur</option>
+          {ranks.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+        </select>
+        <input value={start} onChange={(e) => setStart(e.target.value)} aria-label="Début (m:ss)" placeholder="Début (m:ss)" className="input !py-1.5 text-xs" />
+        <input value={duration} onChange={(e) => setDuration(e.target.value)} aria-label="Durée (s)" placeholder="Durée (s)" inputMode="decimal" className="input !py-1.5 text-xs" />
+        <input value={pseudo} onChange={(e) => setPseudo(e.target.value)} maxLength={32} placeholder="Pseudo en jeu (facultatif)" className="input !py-1.5 text-xs sm:col-span-2" />
+        <label className="flex items-center gap-2 text-xs sm:col-span-2">Difficulté {difficulty}/5
+          <input type="range" min={1} max={5} value={difficulty} onChange={(e) => setDifficulty(+e.target.value)} className="flex-1" />
+        </label>
+      </div>
+      {videoId && startSec !== null && ok && (
+        <iframe key={`${startSec}-${durationSec}`} src={clipEmbedUrl("YOUTUBE", videoId, startSec, durationSec)} title="Aperçu du passage" allow="autoplay; encrypted-media; fullscreen" referrerPolicy="strict-origin-when-cross-origin" className="aspect-video w-full max-w-lg rounded-lg bg-black" />
+      )}
+      {error && <p className="text-xs text-danger">{error}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button onClick={submit} disabled={!ok || busy} className="btn-primary !py-1.5 text-xs">{busy ? "Vérification de la vidéo…" : "Publier ce passage"}</button>
+        <button onClick={onCancel} className="btn-ghost !py-1.5 text-xs">Annuler</button>
+      </div>
     </div>
   );
 }

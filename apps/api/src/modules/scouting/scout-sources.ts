@@ -1,11 +1,12 @@
 import { Injectable } from "@nestjs/common";
-import { fromReddit, fromTwitch, type RedditPost, type ScoutFound, type TwitchClip } from "@ranksight/shared";
+import { fromReddit, fromTwitch, fromYouTube, type RedditPost, type ScoutFound, type TwitchClip, type YouTubeVideo } from "@ranksight/shared";
 import { env } from "../../config/env.js";
 
 const TWITCH_AUTH = "https://id.twitch.tv/oauth2/token";
 const TWITCH_API = "https://api.twitch.tv/helix";
 const REDDIT_AUTH = "https://www.reddit.com/api/v1/access_token";
 const REDDIT_API = "https://oauth.reddit.com";
+const YOUTUBE_API = "https://www.googleapis.com/youtube/v3";
 const TIMEOUT_MS = 15_000;
 
 type Token = { value: string; expiresAt: number };
@@ -13,13 +14,15 @@ type Token = { value: string; expiresAt: number };
 export class SourceError extends Error {}
 
 /**
- * Appels aux API officielles : Twitch Helix (jeton d'application, « Get Clips » et « Get Users ») et Reddit (jeton
- * d'application, listing « top » d'un subreddit). Lecture seule, aucun téléchargement de vidéo.
+ * Appels aux API officielles : Twitch Helix (jeton d'application, « Get Clips » et « Get Users »), Reddit (jeton
+ * d'application, listing « top » d'un subreddit) et YouTube Data v3 (clé d'API, « search » puis « videos »). Lecture
+ * seule, aucun téléchargement de vidéo.
  */
 @Injectable()
 export class ScoutSources {
   twitch = { clientId: env().TWITCH_CLIENT_ID, clientSecret: env().TWITCH_CLIENT_SECRET };
   reddit = { clientId: env().REDDIT_CLIENT_ID, clientSecret: env().REDDIT_CLIENT_SECRET, userAgent: env().REDDIT_USER_AGENT };
+  youtube = { apiKey: env().YOUTUBE_API_KEY };
   /** Remplaçable dans les tests (faux serveurs Twitch / Reddit) */
   fetch: typeof fetch = (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
 
@@ -32,6 +35,52 @@ export class ScoutSources {
 
   get redditReady() {
     return !!(this.reddit.clientId && this.reddit.clientSecret);
+  }
+
+  get youtubeReady() {
+    return !!this.youtube.apiKey;
+  }
+
+  /**
+   * Vidéos YouTube publiques et intégrables publiées depuis `since` pour chaque recherche (« guess my rank valorant »…),
+   * courtes (moins de 4 min) ou de toute durée (épisodes « guess the rank »), avec durée, vues, description et statut.
+   * Un jour sur deux, les plus récentes plutôt que les plus pertinentes, pour trouver du nouveau à chaque recherche.
+   * Coût : 100 unités par recherche et 1 par lot de 50 vidéos (quota gratuit : 10 000 unités par jour).
+   */
+  async youtubeVideos(queries: string[], since: Date, duration: "short" | "any" = "short", now = new Date()): Promise<ScoutFound[]> {
+    const ids = new Set<string>();
+    const order = now.getUTCDate() % 2 ? "date" : "relevance";
+    for (const q of queries) {
+      const p = new URLSearchParams({
+        part: "id", type: "video", q, maxResults: "50", order, videoEmbeddable: "true", videoDuration: duration,
+        safeSearch: "strict", publishedAfter: since.toISOString(),
+      });
+      const res = await this.youtubeGet<{ items?: { id?: { videoId?: string } }[] }>(`/search?${p}`);
+      for (const it of res.items ?? []) if (it.id?.videoId) ids.add(it.id.videoId);
+    }
+    const list = [...ids];
+    const found: ScoutFound[] = [];
+    for (let i = 0; i < list.length; i += 50) {
+      const p = new URLSearchParams({ part: "snippet,contentDetails,statistics,status", id: list.slice(i, i + 50).join(",") });
+      const res = await this.youtubeGet<{ items?: YouTubeVideo[] }>(`/videos?${p}`);
+      for (const v of res.items ?? []) {
+        const f = fromYouTube(v);
+        if (f) found.push(f);
+      }
+    }
+    return found;
+  }
+
+  private async youtubeGet<T>(path: string): Promise<T> {
+    const sep = path.includes("?") ? "&" : "?";
+    const res = await this.fetch(`${YOUTUBE_API}${path}${sep}key=${encodeURIComponent(this.youtube.apiKey)}`, { headers: { Accept: "application/json" } });
+    if (res.status === 400 || res.status === 403) {
+      const body = (await res.json().catch(() => ({}))) as { error?: { errors?: { reason?: string }[] } };
+      const reason = body.error?.errors?.[0]?.reason ?? "";
+      throw new SourceError(/quota/i.test(reason) ? "YouTube : quota du jour atteint" : `YouTube : clé refusée (${reason || res.status})`);
+    }
+    if (!res.ok) throw new SourceError(`YouTube : réponse ${res.status}`);
+    return (await res.json()) as T;
   }
 
   /** Clips Twitch d'un jeu créés pendant la fenêtre donnée, avec l'adresse de la chaîne filmée */

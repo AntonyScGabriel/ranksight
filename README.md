@@ -651,6 +651,33 @@ photo est supprimée à chaque changement. Il faut avoir confirmé son adresse e
 (`/v1/avatars/<fichier>.webp`) : le site, l'administration et l'application la complètent avec l'adresse de l'API qu'ils
 utilisent, ce qui permet de voir les photos depuis un téléphone. Une photo introuvable laisse place à l'initiale du pseudo.
 
+## Clips à lien (YouTube, Medal) et recherche de clips
+
+- **Clips à lien** : la vidéo reste chez YouTube ou Medal et se lit avec leur lecteur intégré (passage choisi pour
+  YouTube) ; rien n'est téléchargé. Joués dans les parties avec `LINK_CLIPS_IN_GAMES=true`.
+- **Ajout direct par l'équipe** (administration → « Ajouter un clip » → « Lien YouTube ou Medal ») : vidéo publique, rang
+  vérifié par l'équipe, publiée aussitôt. L'auteur de la vidéo est crédité aux joueurs après leur réponse (lu chez
+  YouTube ou Medal si non indiqué). Refusé si la vidéo n'est plus en ligne ou si son titre (affiché par le lecteur) donne le
+  rang. Jamais repris sur les réseaux sociaux (seul l'auteur peut donner cet accord). Un créateur peut demander le retrait
+  depuis « Contact » (FAQ).
+- **Vérification des liens** chaque nuit (5 h 20 UTC, `LINK_CHECK_DAILY=true`) et à la demande : une vidéo supprimée,
+  privée ou dont l'intégration est désactivée n'est plus tirée dans les parties (le défi du jour qui l'utilisait est
+  remplacé), apparaît en rouge dans « Clips » et dans le filtre « Indisponibles », et une alerte s'affiche sur la vue
+  d'ensemble. « Supprimer les indisponibles » (administrateurs) les supprime d'un coup, pour Medal, YouTube ou les deux.
+- **Filtre « Source »** de la page « Clips » : fichier, YouTube, Medal, indisponibles (avec le nombre de clips de chaque).
+- **Recherche de clips** (administrateurs, « Recherche de clips ») : API officielles uniquement.
+  - YouTube (`YOUTUBE_API_KEY`, clé « YouTube Data API v3 », quota gratuit suffisant) : vidéos publiques et intégrables,
+    rang jamais cité dans le titre (le lecteur l'affiche) :
+    - vidéos courtes où le joueur demande de deviner son rang (« guess my rank », « devine mon rang », « adivina mi
+      rango »…) ;
+    - vidéos courtes dont la description ou les mots-clés citent un seul rang (rang proposé, à vérifier) ;
+    - épisodes d'émissions « guess the rank » / « guess the elo » (jusqu'à 2 h, publiés depuis
+      `SCOUTING_YOUTUBE_EPISODE_DAYS` jours, 730 par défaut) : « Découper l'épisode » ajoute chaque clip de l'épisode
+      comme un passage arrêté avant la révélation du rang, un par un (le début du suivant est proposé).
+    « Ajouter directement » : rang vérifié dans la vidéo, passage choisi avant la révélation, aperçu, publication.
+    Environ 35 recherches par jour pour 4 jeux (3 500 unités sur les 10 000 du quota gratuit).
+  - Twitch et Reddit : clips dont le titre donne le rang ; demande d'accord à l'auteur avec un lien d'invitation.
+
 ## Stockage des vidéos
 
 - Compression automatique à l'envoi : 720p, H.264 + AAC, démarrage rapide, image d'aperçu (ffmpeg, installé dans

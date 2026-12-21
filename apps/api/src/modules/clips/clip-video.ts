@@ -34,7 +34,12 @@ export function clipLinkUrl(clip: Pick<VideoFields, "linkProvider" | "linkVideoI
  * antérieures à la 0.3.0 ne savent pas lire un lecteur YouTube / Medal. Ils s'envoient et se valident dans tous les cas.
  */
 export const linkClipsPlayable = () => env().LINK_CLIPS_IN_GAMES;
-/** Filtre Prisma à ajouter au tirage des clips jouables */
-export const playableLinkWhere = (): { linkProvider?: null } => (linkClipsPlayable() ? {} : { linkProvider: null });
+/**
+ * Filtre Prisma à ajouter au tirage des clips jouables : clips à lien seulement s'ils sont activés, et jamais une vidéo
+ * devenue indisponible chez YouTube / Medal (supprimée, privée, intégration désactivée)
+ */
+export const playableLinkWhere = (): { linkProvider?: null; linkUnavailableAt: null } =>
+  linkClipsPlayable() ? { linkUnavailableAt: null } : { linkProvider: null, linkUnavailableAt: null };
 /** Même filtre pour les requêtes SQL (alias « c » de la table clips) */
-export const playableLinkSql = () => (linkClipsPlayable() ? Prisma.empty : Prisma.sql`AND c.link_provider IS NULL`);
+export const playableLinkSql = () =>
+  linkClipsPlayable() ? Prisma.sql`AND c.link_unavailable_at IS NULL` : Prisma.sql`AND c.link_provider IS NULL AND c.link_unavailable_at IS NULL`;

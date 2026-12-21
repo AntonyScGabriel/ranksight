@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { GAME_NAMES, GAME_SLUGS, PLATFORM_LABEL, REGION_LABEL, type ClipVideoKind, type Platform, type Region } from "@ranksight/shared";
+import { use, useCallback, useEffect, useState } from "react";
+import { CLIP_LINK_PROVIDER_LABEL, CLIP_VIDEO_KIND_LABEL, GAME_NAMES, GAME_SLUGS, PLATFORM_LABEL, REGION_LABEL, type ClipVideoKind, type Platform, type Region } from "@ranksight/shared";
 import { adminFetch, media } from "@/lib/api";
 import { useConfirm } from "@/lib/confirm";
 import { LinkVideo } from "@/components/LinkVideo";
@@ -12,6 +12,10 @@ type ClipRow = {
   id: string; createdAt: string; difficulty: number; source: "ADMIN" | "COMMUNITY"; status: string; timesPlayed: number;
   game: { slug: string; name: string }; rank: { name: string }; uploader: { displayName: string; username: string };
   inGamePseudo: string | null; platform: string | null; region: string | null;
+  /** Clip à lien : fournisseur, dernière vérification et date à laquelle la vidéo a été trouvée hors ligne */
+  linkProvider: "YOUTUBE" | "MEDAL" | null; linkCheckedAt: string | null; linkUnavailableAt: string | null;
+  /** Vidéo importée par l'équipe : auteur crédité */
+  creditName: string | null; creditUrl: string | null;
   /** Avis d'un trieur de clips, à confirmer */
   triageDecision: "APPROVE" | "REJECT" | null; triageNote: string | null; triagedAt: string | null; triagedBy: { displayName: string } | null;
   /** Passages en défi du jour : aujourd'hui (et nombre de joueurs ayant répondu), à venir, passés */
@@ -31,13 +35,23 @@ const DAILY_TABS: [Status, string, string][] = [
   ["SCHEDULED", "Planifiés", "Clips prévus en défi du jour pour les prochains jours."],
   ["AVAILABLE", "Disponibles", "Clips acceptés jamais passés en défi : ce sont eux qui sont tirés au sort pour les prochains défis."],
 ];
+/** Filtre « Source » : fichier envoyé, lien YouTube, lien Medal, vidéo d'un lien qui n'est plus en ligne */
+type Kind = "" | ClipVideoKind | "UNAVAILABLE";
+const KINDS: [Exclude<Kind, "">, string][] = [["FILE", CLIP_VIDEO_KIND_LABEL.FILE], ["YOUTUBE", CLIP_VIDEO_KIND_LABEL.YOUTUBE], ["MEDAL", CLIP_VIDEO_KIND_LABEL.MEDAL], ["UNAVAILABLE", "Indisponibles"]];
+type LinkReport = { checked: number; available: number; unavailable: number; newlyUnavailable: number; unknown: number };
+const fmtDate = (d: string) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const fmtDay = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
 
 /** Modération des clips : accepter (avec correction du rang si besoin), refuser avec une raison, supprimer. */
-export default function ClipsPage() {
+export default function ClipsPage({ searchParams }: { searchParams: Promise<{ status?: string; kind?: string }> }) {
   const confirm = useConfirm();
-  const [tab, setTab] = useState<Status>("PENDING_REVIEW");
+  // Lien direct depuis la vue d'ensemble : /clips?status=APPROVED&kind=UNAVAILABLE
+  const query = use(searchParams);
+  const [tab, setTab] = useState<Status>(() => ([...TABS, ...DAILY_TABS].find(([t]) => t === query.status)?.[0] as Status | undefined) ?? "PENDING_REVIEW");
   const [game, setGame] = useState("");
+  const [kind, setKind] = useState<Kind>(() => KINDS.find(([k]) => k === query.kind)?.[0] ?? "");
+  const [kinds, setKinds] = useState<Record<Exclude<Kind, "">, number> | null>(null);
+  const [checking, setChecking] = useState(false);
   const [items, setItems] = useState<ClipRow[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState<ClipDetail | null>(null);
@@ -50,14 +64,15 @@ export default function ClipsPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const load = useCallback(() => {
-    adminFetch<{ items: ClipRow[]; total: number }>(`/clips?status=${tab}${game ? `&game=${game}` : ""}`)
+    adminFetch<{ items: ClipRow[]; total: number; kinds: Record<Exclude<Kind, "">, number> }>(`/clips?status=${tab}${game ? `&game=${game}` : ""}${kind ? `&kind=${kind}` : ""}`)
       .then((r) => {
         setItems(r.items);
         setTotal(r.total);
+        setKinds(r.kinds);
         setSelected(new Set());
       })
       .catch((e: Error) => setError(e.message));
-  }, [tab, game]);
+  }, [tab, game, kind]);
   useEffect(load, [load]);
 
   const open = async (id: string) => {
@@ -139,6 +154,47 @@ export default function ClipsPage() {
     }
   };
 
+  /** Vérifie maintenant que les vidéos des clips à lien sont toujours en ligne (YouTube et Medal, ou un seul) */
+  const checkLinks = async (provider?: "YOUTUBE" | "MEDAL") => {
+    setChecking(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const r = await adminFetch<LinkReport>("/clips/check-links", { method: "POST", body: JSON.stringify(provider ? { provider } : {}) });
+      setNotice(
+        `${r.checked} vidéo(s) vérifiée(s) : ${r.available} en ligne, ${r.unavailable} indisponible(s)` +
+          `${r.newlyUnavailable ? ` dont ${r.newlyUnavailable} nouvelle(s)` : ""}${r.unknown ? `, ${r.unknown} sans réponse (réessayées cette nuit)` : ""}.`,
+      );
+      load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  /** Supprime d'un coup tous les clips dont la vidéo n'est plus en ligne (d'un fournisseur, ou des deux) */
+  const deleteUnavailable = async (provider?: "YOUTUBE" | "MEDAL") => {
+    const n = kinds?.UNAVAILABLE ?? 0;
+    const where = provider ? ` sur ${CLIP_LINK_PROVIDER_LABEL[provider]}` : "";
+    const ok = await confirm({
+      title: `Supprimer les clips indisponibles${where} ?`,
+      message: `Les clips dont la vidéo a été supprimée, rendue privée ou n'est plus intégrable${where} disparaissent du jeu (${n} dans cette liste). Les points déjà gagnés dessus restent acquis ; un défi du jour concerné est remplacé.`,
+      confirmLabel: "Supprimer",
+      danger: true,
+    });
+    if (ok === false) return;
+    setError(null);
+    try {
+      const r = await adminFetch<{ deleted: number }>("/clips/delete-unavailable", { method: "POST", body: JSON.stringify(provider ? { provider } : {}) });
+      setNotice(`${r.deleted} clip(s) supprimé(s).`);
+      setCurrent(null);
+      load();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
   /** Accepté par erreur : le clip repart en file d'attente et n'est plus proposé aux joueurs */
   const unpublish = async () => {
     if (!current) return;
@@ -174,8 +230,29 @@ export default function ClipsPage() {
             <option value="">Tous les jeux</option>
             {GAME_SLUGS.map((g) => <option key={g} value={g}>{GAME_NAMES[g]}</option>)}
           </select>
+          <select value={kind} onChange={(e) => { setKind(e.target.value as Kind); setCurrent(null); }} aria-label="Filtrer par source" className="input !w-auto">
+            <option value="">Toutes les sources</option>
+            {KINDS.map(([k, label]) => <option key={k} value={k}>{label}{kinds ? ` (${kinds[k]})` : ""}</option>)}
+          </select>
         </div>
       </div>
+      {(kind === "YOUTUBE" || kind === "MEDAL" || kind === "UNAVAILABLE" || (kinds?.UNAVAILABLE ?? 0) > 0) && (
+        <div className={`glass flex flex-wrap items-center gap-3 p-4 text-sm ${(kinds?.UNAVAILABLE ?? 0) > 0 ? "border-danger/40" : ""}`}>
+          <p className="flex-1 text-muted">
+            {(kinds?.UNAVAILABLE ?? 0) > 0
+              ? `${kinds!.UNAVAILABLE} clip(s) de cette liste ont une vidéo qui n'est plus en ligne (supprimée, privée ou plus intégrable) : ils ne sont plus proposés aux joueurs.`
+              : "Les vidéos YouTube et Medal sont vérifiées chaque nuit ; une vidéo supprimée n'est plus proposée aux joueurs et apparaît dans « Indisponibles »."}
+          </p>
+          <button onClick={() => checkLinks(kind === "YOUTUBE" || kind === "MEDAL" ? kind : undefined)} disabled={checking} className="btn-ghost !py-1.5">
+            {checking ? "Vérification…" : `Vérifier ${kind === "YOUTUBE" || kind === "MEDAL" ? `les liens ${CLIP_LINK_PROVIDER_LABEL[kind]}` : "les liens"} maintenant`}
+          </button>
+          {(kinds?.UNAVAILABLE ?? 0) > 0 && (
+            <button onClick={() => deleteUnavailable(kind === "YOUTUBE" || kind === "MEDAL" ? kind : undefined)} className="rounded-xl bg-danger/90 px-4 py-2 text-sm font-semibold text-white transition hover:bg-danger">
+              Supprimer les indisponibles{kind === "YOUTUBE" || kind === "MEDAL" ? ` ${CLIP_LINK_PROVIDER_LABEL[kind]}` : ""}
+            </button>
+          )}
+        </div>
+      )}
       {DAILY_TABS.find(([s]) => s === tab) && <p className="text-sm text-muted">{DAILY_TABS.find(([s]) => s === tab)![2]}</p>}
       {tab === "TRIAGED" && (
         <div className="glass flex flex-wrap items-center gap-3 p-4 text-sm">
@@ -209,7 +286,10 @@ export default function ClipsPage() {
                 />
               )}
               <button onClick={() => open(c.id)} className="flex-1 px-4 py-3 text-left">
-                <p className="font-medium">{c.game.name} · {c.rank.name}</p>
+                <p className="flex flex-wrap items-center gap-1.5 font-medium">
+                  {c.game.name} · {c.rank.name}
+                  <SourceBadge clip={c} />
+                </p>
                 {c.inGamePseudo && <p className="text-xs text-ink/80">Pseudo en jeu : {c.inGamePseudo}</p>}
                 <p className="text-xs text-muted">
                   {c.source === "COMMUNITY" ? `Proposé par @${c.uploader.username}` : "Ajouté par l'équipe"} · {new Date(c.createdAt).toLocaleDateString("fr-FR")}
@@ -244,7 +324,23 @@ export default function ClipsPage() {
                 {current.platform && ` · ${PLATFORM_LABEL[current.platform as Platform] ?? current.platform}`}
                 {current.region && ` · ${REGION_LABEL[current.region as Region] ?? current.region}`}
               </p>
-              <p><span className="text-muted">Source : </span>{current.source === "COMMUNITY" ? `${current.uploader.displayName} (@${current.uploader.username})` : "Équipe"}</p>
+              <p><span className="text-muted">Source : </span>{current.source === "COMMUNITY" ? `${current.uploader.displayName} (@${current.uploader.username})` : "Équipe"} · <SourceBadge clip={current} /></p>
+              {current.creditName && (
+                <p>
+                  <span className="text-muted">Vidéo de : </span>
+                  {current.creditUrl ? <a href={current.creditUrl} target="_blank" rel="noreferrer noopener" className="underline">{current.creditName}</a> : current.creditName}
+                  <span className="text-muted"> (crédité aux joueurs après leur réponse)</span>
+                </p>
+              )}
+              {current.linkProvider && (
+                <p className={current.linkUnavailableAt ? "rounded-lg bg-danger/10 p-3 text-danger" : "text-xs text-muted"}>
+                  {current.linkUnavailableAt
+                    ? `Vidéo indisponible sur ${CLIP_LINK_PROVIDER_LABEL[current.linkProvider]} depuis le ${fmtDate(current.linkUnavailableAt)} : le clip n'est plus proposé aux joueurs. Supprime-le.`
+                    : current.linkCheckedAt
+                      ? `Vidéo en ligne sur ${CLIP_LINK_PROVIDER_LABEL[current.linkProvider]} (vérifié le ${fmtDate(current.linkCheckedAt)}).`
+                      : `Vidéo ${CLIP_LINK_PROVIDER_LABEL[current.linkProvider]} pas encore vérifiée (vérification chaque nuit).`}
+                </p>
+              )}
               {current.proofUrl && <a href={current.proofUrl} target="_blank" rel="noreferrer noopener" className="text-neon underline">Voir la preuve du rang ↗</a>}
               {current.submitterNote && <p className="rounded-lg bg-surface-2 p-3"><span className="text-muted">Note du joueur : </span>{current.submitterNote}</p>}
               {current.rejectionReason && current.status !== "APPROVED" && <p className="rounded-lg bg-danger/10 p-3"><span className="text-muted">Raison du refus : </span>{current.rejectionReason}</p>}
@@ -312,6 +408,18 @@ export default function ClipsPage() {
         )}
       </div>
     </div>
+  );
+}
+
+/** Source de la vidéo : fichier envoyé, lien YouTube ou Medal (en rouge si la vidéo n'est plus en ligne) */
+function SourceBadge({ clip }: { clip: Pick<ClipRow, "linkProvider" | "linkUnavailableAt"> }) {
+  if (!clip.linkProvider) return <span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] font-normal text-muted">{CLIP_VIDEO_KIND_LABEL.FILE}</span>;
+  const label = CLIP_LINK_PROVIDER_LABEL[clip.linkProvider];
+  if (clip.linkUnavailableAt) return <span className="rounded-full bg-danger/15 px-2 py-0.5 text-[11px] font-semibold text-danger">{label} · indisponible</span>;
+  return (
+    <span className={`rounded-full px-2 py-0.5 text-[11px] font-normal ${clip.linkProvider === "YOUTUBE" ? "bg-[#ff0033]/15 text-[#ff6680]" : "bg-[#ffb800]/15 text-[#ffcf4d]"}`}>
+      {label}
+    </span>
   );
 }
 

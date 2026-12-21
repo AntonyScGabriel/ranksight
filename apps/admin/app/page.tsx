@@ -10,6 +10,8 @@ type Overview = {
   clips: Record<string, number>;
   triaged: number;
   newSuggestions: number;
+  /** Clips à lien dont la vidéo n'est plus en ligne chez YouTube / Medal */
+  unavailableLinks?: number;
   games: { slug: string; name: string; guesses: number; avg_distance: number; approvedClips: number; playableModes: RoomMode[]; systemLobbies: number }[];
 };
 
@@ -38,6 +40,12 @@ export default function Dashboard() {
     <div className="space-y-8">
       <h1 className="font-display text-3xl font-bold">Vue d&apos;ensemble</h1>
       <DailyAlerts games={o.games} />
+      {(o.unavailableLinks ?? 0) > 0 && (
+        <Link href="/clips?status=APPROVED&kind=UNAVAILABLE" className="glass block border-danger/40 p-4 text-sm transition hover:border-danger">
+          <b className="text-danger">{o.unavailableLinks} clip(s) YouTube / Medal indisponible(s)</b>
+          <span className="text-muted"> : la vidéo a été supprimée ou rendue privée. Ils ne sont plus proposés aux joueurs. Les supprimer →</span>
+        </Link>
+      )}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
         {kpis.map(([k, v, href]) => {
           const content = (

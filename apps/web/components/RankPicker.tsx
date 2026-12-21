@@ -2,6 +2,7 @@
 
 import type { RankDto } from "@ranksight/shared";
 import { RankEmblem } from "./RankEmblem";
+import { t } from "@/lib/i18n";
 
 /** Échelle de rangs : grille de "chips" colorées, du plus bas au plus haut. */
 export function RankPicker({
@@ -16,7 +17,7 @@ export function RankPicker({
   disabled?: boolean;
 }) {
   return (
-    <div role="radiogroup" aria-label="Choisis un rang" className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+    <div role="radiogroup" aria-label={t("Choisis un rang")} className="grid grid-cols-3 gap-2 sm:grid-cols-5">
       {ranks.map((r) => {
         const active = value === r.id;
         return (

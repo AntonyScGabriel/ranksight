@@ -1,4 +1,5 @@
 import { media } from "@/lib/api";
+import { t } from "@/lib/i18n";
 
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
 
@@ -6,7 +7,7 @@ const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"
 function shade(hex: string, factor: number) {
   const n = parseInt(hex.replace("#", ""), 16);
   const c = (shift: number) => Math.round(((n >> shift) & 255) * factor);
-  return `rgb(${c(16)}, ${c(8)}, ${c(0)})`;
+  return t("rgb({0}, {1}, {2})", c(16), c(8), c(0));
 }
 
 /**

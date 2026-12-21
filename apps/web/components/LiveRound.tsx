@@ -6,6 +6,7 @@ import { api, ApiError, media } from "@/lib/api";
 import { errorMessage } from "@/components/AuthForm";
 import { ClipPlayer } from "@/components/ClipPlayer";
 import { RankPicker } from "@/components/RankPicker";
+import { t } from "@/lib/i18n";
 
 /** Clip d'une manche en direct (duel ou salon) : position, nombre de manches et fin du chrono (dates du serveur) */
 export type LiveClip = PlayableClipDto & { position: number; rounds: number; endsAt: string; serverNow: string };
@@ -42,7 +43,7 @@ export function LiveRound({
       onSubmitted();
     } catch (e) {
       if (e instanceof ApiError && (e.code === "ROUND_OVER" || e.code === "ALREADY_ANSWERED")) onClosed();
-      setError(errorMessage(e, "Ta réponse n'a pas pu être envoyée, réessaie."));
+      setError(errorMessage(e, t("Ta réponse n'a pas pu être envoyée, réessaie.")));
       setPending(false);
     }
   };
@@ -50,17 +51,17 @@ export function LiveRound({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <p className="hud-label">{label ?? `Manche ${clip.position}/${clip.rounds}`} · {clip.game.name}</p>
-        <p className={`font-display text-2xl font-bold ${secondsLeft <= 5 ? "text-danger" : ""}`} aria-live="polite">{secondsLeft} s</p>
+        <p className="hud-label">{label ?? t("Manche {0}/{1}", clip.position, clip.rounds)} · {clip.game.name}</p>
+        <p className={`font-display text-2xl font-bold ${secondsLeft <= 5 ? "text-danger" : ""}`} aria-live="polite">{secondsLeft} {t("s")}</p>
       </div>
       <TimerBar progress={progress} />
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <ClipPlayer src={media(clip.videoUrl)} poster={clip.posterUrl ? media(clip.posterUrl) : null} onWatched={onWatched} kind={clip.videoKind} durationSec={clip.durationSec} />
         <div className="glass space-y-5 p-6">
-          <h2 className="font-display text-2xl font-bold">Quel est son rang&nbsp;?</h2>
+          <h2 className="font-display text-2xl font-bold">{t("Quel est son rang ?")}</h2>
           <RankPicker ranks={clip.ranks} value={rankId} onChange={setRankId} disabled={pending} />
           {error && <p className="text-sm text-danger">{error}</p>}
-          <button onClick={submit} disabled={!rankId || pending} className="btn-primary w-full">{pending ? "Envoi…" : "Valider"}</button>
+          <button onClick={submit} disabled={!rankId || pending} className="btn-primary w-full">{pending ? t("Envoi…") : t("Valider")}</button>
         </div>
       </div>
     </div>

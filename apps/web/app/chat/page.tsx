@@ -13,6 +13,7 @@ import { errorMessage } from "@/components/AuthForm";
 import { FlairBadge, TitleText } from "@/components/Flair";
 import { ModMenu, SlowModeControl, StaffGuardProvider, slowModeLabel } from "@/components/ChatModeration";
 import { LoginRequired, Skeleton } from "@/components/States";
+import { t, DATE_LOCALE } from "@/lib/i18n";
 
 const PAGE = 50;
 
@@ -20,8 +21,8 @@ function formatTime(iso: string) {
   const d = new Date(iso);
   const today = new Date().toDateString() === d.toDateString();
   return today
-    ? d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
-    : d.toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    ? d.toLocaleTimeString(DATE_LOCALE, { hour: "2-digit", minute: "2-digit" })
+    : d.toLocaleString(DATE_LOCALE, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
 /** Chat global : salon public commun à tous les joueurs connectés (distinct des messages privés entre amis). */
@@ -53,7 +54,7 @@ export default function GlobalChatPage() {
         setMessages(m);
         setHasMore(m.length === PAGE);
       })
-      .catch(() => setError("Impossible de charger le chat pour le moment."));
+      .catch(() => setError(t("Impossible de charger le chat pour le moment.")));
 
     return joinGlobal({
       onMessage: (m) => {
@@ -101,7 +102,7 @@ export default function GlobalChatPage() {
       setDraft("");
       setMessages((list) => (list?.some((x) => x.id === m.id) ? list : [...(list ?? []), m]));
     } catch (err) {
-      setError(errorMessage(err, "Message non envoyé, réessaie."));
+      setError(errorMessage(err, t("Message non envoyé, réessaie.")));
     } finally {
       setSending(false);
     }
@@ -112,26 +113,26 @@ export default function GlobalChatPage() {
       await api.deleteGlobal(id);
       setMessages((list) => list?.filter((x) => x.id !== id) ?? list);
     } catch (err) {
-      setError(errorMessage(err, "Suppression impossible."));
+      setError(errorMessage(err, t("Suppression impossible.")));
     }
   };
 
   if (loading) return <Skeleton className="h-[36rem]" />;
-  if (!me) return <LoginRequired next="/chat" text="Connecte-toi pour discuter avec les autres joueurs." />;
+  if (!me) return <LoginRequired next="/chat" text={t("Connecte-toi pour discuter avec les autres joueurs.")} />;
 
   return (
     <StaffGuardProvider>
     <section className="space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-bold">Chat global</h1>
-          <p className="text-sm text-muted">Le salon de tous les joueurs. Reste courtois : les messages abusifs sont supprimés.</p>
+          <h1 className="font-display text-3xl font-bold">{t("Chat global")}</h1>
+          <p className="text-sm text-muted">{t("Le salon de tous les joueurs. Reste courtois : les messages abusifs sont supprimés.")}</p>
         </div>
         {isModerator && <SlowModeControl value={slowModeSec} onChange={setSlowModeSec} onError={(text) => setNotice({ text, ok: false })} />}
       </header>
       {slowModeSec > 0 && (
         <p className="rounded-xl border border-warn/40 bg-warn/10 px-4 py-2 text-sm text-warn">
-          Mode lent activé : un message toutes les {slowModeLabel(slowModeSec)}{isModerator ? " (l'équipe n'est pas concernée)" : ""}.
+          {t("Mode lent activé : un message toutes les")} {slowModeLabel(slowModeSec)}{isModerator ? t(" (l'équipe n'est pas concernée)") : ""}.
         </p>
       )}
       {notice && (
@@ -151,9 +152,9 @@ export default function GlobalChatPage() {
           className="flex-1 space-y-3 overflow-y-auto p-4"
           aria-live="polite"
         >
-          {hasMore && <button onClick={loadOlder} className="mx-auto block text-xs text-muted hover:text-ink">Messages précédents</button>}
-          {messages === null && !error && <p className="pt-16 text-center text-sm text-muted">Chargement…</p>}
-          {messages?.length === 0 && <p className="pt-16 text-center text-sm text-muted">Aucun message pour l&apos;instant. Lance la discussion !</p>}
+          {hasMore && <button onClick={loadOlder} className="mx-auto block text-xs text-muted hover:text-ink">{t("Messages précédents")}</button>}
+          {messages === null && !error && <p className="pt-16 text-center text-sm text-muted">{t("Chargement…")}</p>}
+          {messages?.length === 0 && <p className="pt-16 text-center text-sm text-muted">{t("Aucun message pour l'instant. Lance la discussion !")}</p>}
           {messages?.map((m) => {
             const mine = m.author.id === me.id;
             return (
@@ -183,7 +184,7 @@ export default function GlobalChatPage() {
                         onClick={() => remove(m.id)}
                         className="text-xs text-muted opacity-100 hover:text-danger md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100"
                       >
-                        Supprimer
+                        {t("Supprimer")}
                       </button>
                     )}
                     {!mine && (
@@ -203,7 +204,7 @@ export default function GlobalChatPage() {
 
         {unseen > 0 && (
           <button onClick={scrollToBottom} className="btn-primary absolute bottom-20 left-1/2 -translate-x-1/2 !px-4 !py-1.5 text-xs">
-            {unseen} nouveau{unseen > 1 ? "x" : ""} message{unseen > 1 ? "s" : ""} ↓
+            {unseen} {t("nouveau")}{unseen > 1 ? "x" : ""} {t("message")}{unseen > 1 ? "s" : ""} ↓
           </button>
         )}
 
@@ -212,11 +213,11 @@ export default function GlobalChatPage() {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             maxLength={GLOBAL_MESSAGE_MAX}
-            placeholder="Écris un message à tous les joueurs"
+            placeholder={t("Écris un message à tous les joueurs")}
             className="input"
-            aria-label="Message"
+            aria-label={t("Message")}
           />
-          <button disabled={!draft.trim() || sending} className="btn-primary !px-4 !py-2">Envoyer</button>
+          <button disabled={!draft.trim() || sending} className="btn-primary !px-4 !py-2">{t("Envoyer")}</button>
         </form>
         {error && <p role="alert" className="px-4 pb-3 text-xs text-danger">{error}</p>}
       </div>

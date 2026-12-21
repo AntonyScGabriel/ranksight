@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ROOM_IDLE_KICK_SEC, roomIdleState, type RoomIdleState } from "@ranksight/shared";
+import { t } from "@/lib/i18n";
 
 const ACTIVITY = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart", "scroll"] as const;
 
@@ -57,9 +58,9 @@ export function IdleGuard({ onIdle, onActive, onAway }: { onIdle: () => void; on
   return (
     <div role="alertdialog" aria-modal="true" aria-labelledby="idle-title" data-testid="idle-warning" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
       <div className="glass w-full max-w-sm space-y-4 p-6 text-center">
-        <h2 id="idle-title" className="font-display text-xl font-bold">Tu es toujours là ?</h2>
+        <h2 id="idle-title" className="font-display text-xl font-bold">{t("Tu es toujours là ?")}</h2>
         <p className="text-sm text-muted">
-          Sans réponse, tu quitteras le salon dans <strong className="text-warn">{state.secondsLeft} s</strong> pour laisser la place aux autres joueurs.
+          {t("Sans réponse, tu quitteras le salon dans")} <strong className="text-warn">{state.secondsLeft} {t("s")}</strong> {t("pour laisser la place aux autres joueurs.")}
         </p>
         <div className="h-1.5 overflow-hidden rounded-full bg-white/5">
           <div className="h-full bg-warn transition-[width]" style={{ width: `${(state.secondsLeft / ROOM_IDLE_KICK_SEC) * 100}%` }} />
@@ -74,7 +75,7 @@ export function IdleGuard({ onIdle, onActive, onAway }: { onIdle: () => void; on
           }}
           className="btn-primary w-full"
         >
-          Je suis là
+          {t("Je suis là")}
         </button>
       </div>
     </div>

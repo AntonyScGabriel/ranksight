@@ -2,20 +2,21 @@
 
 import { useEffect, useId, useState } from "react";
 import { api, ApiError } from "@/lib/api";
+import { t, BASE_PATH } from "@/lib/i18n";
 
 /** Messages affichés au retour de Google ou Discord (paramètre auth_error). */
 export const OAUTH_ERRORS: Record<string, string> = {
-  cancelled: "Connexion annulée.",
-  expired: "La demande de connexion a expiré, réessaie.",
-  disabled: "Ce compte est suspendu.",
-  unavailable: "Ce mode de connexion n'est pas disponible pour le moment.",
-  email_in_use: "Un compte RankGuess utilise déjà cette adresse email. Connecte-toi avec ton email et ton mot de passe.",
-  failed: "La connexion a échoué, réessaie dans un instant.",
+  cancelled: t("Connexion annulée."),
+  expired: t("La demande de connexion a expiré, réessaie."),
+  disabled: t("Ce compte est suspendu."),
+  unavailable: t("Ce mode de connexion n'est pas disponible pour le moment."),
+  email_in_use: t("Un compte RankGuess utilise déjà cette adresse email. Connecte-toi avec ton email et ton mot de passe."),
+  failed: t("La connexion a échoué, réessaie dans un instant."),
 };
 
-export function errorMessage(err: unknown, fallback = "Une erreur est survenue, réessaie dans un instant.") {
+export function errorMessage(err: unknown, fallback = t("Une erreur est survenue, réessaie dans un instant.")) {
   if (!(err instanceof ApiError)) return fallback;
-  if (err.status === 429 && err.code !== "SLOW_DOWN") return "Trop de tentatives. Patiente quelques minutes avant de réessayer.";
+  if (err.status === 429 && err.code !== "SLOW_DOWN") return t("Trop de tentatives. Patiente quelques minutes avant de réessayer.");
   if (err.status >= 500) return fallback;
   if (err.message && !/^HTTP \d+$/.test(err.message) && err.message !== err.code) return err.message;
   return fallback;
@@ -48,7 +49,7 @@ export function OAuthButtons({ next, onError }: { next: string; onError: (messag
     e.preventDefault();
     if (providers && !providers[provider]) return onError(OAUTH_ERRORS.unavailable);
     // En cas d'erreur, le fournisseur renvoie sur la page de connexion qui affiche le message ; sinon on repart vers `next`
-    window.location.assign(api.oauthUrl(provider, `${window.location.origin}/login?next=${encodeURIComponent(next)}`));
+    window.location.assign(api.oauthUrl(provider, `${window.location.origin}${BASE_PATH}/login?next=${encodeURIComponent(next)}`));
   };
 
   return (
@@ -58,7 +59,7 @@ export function OAuthButtons({ next, onError }: { next: string; onError: (messag
         onClick={go("google")}
         className="flex w-full items-center justify-center gap-3 rounded-xl bg-white px-4 py-3 font-semibold text-black transition hover:bg-white/90"
       >
-        <GoogleIcon /> Continuer avec Google
+        <GoogleIcon /> {t("Continuer avec Google")}
       </a>
       <a
         href={api.oauthUrl("discord", "")}
@@ -66,7 +67,7 @@ export function OAuthButtons({ next, onError }: { next: string; onError: (messag
         className="flex w-full items-center justify-center gap-3 rounded-xl px-4 py-3 font-semibold text-white transition hover:brightness-110"
         style={{ background: "#5865F2" }}
       >
-        <DiscordIcon /> Continuer avec Discord
+        <DiscordIcon /> {t("Continuer avec Discord")}
       </a>
     </div>
   );

@@ -160,7 +160,7 @@ pas de conclure (l'ancienne version le lit comme un identifiant de salon et rép
 
 ```sh
 cd ~/ranksight && git fetch origin && git checkout <commit validé de main> && cd deploy
-docker compose --env-file .env.production -f docker-compose.prod.yml build api web admin     # le site tourne encore
+docker compose --env-file .env.production -f docker-compose.prod.yml build api web web-en admin     # le site tourne encore (web-en : site anglais /en)
 docker compose --env-file .env.production -f docker-compose.prod.yml up -d                   # redémarre avec les migrations
 docker compose --env-file .env.production -f docker-compose.prod.yml logs -f api            # « All migrations have been successfully applied »
 ```

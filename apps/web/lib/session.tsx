@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api, type Me } from "./api";
+import { BASE_PATH } from "@/lib/i18n";
 
 interface SessionValue {
   me: Me | null;
@@ -36,7 +37,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async () => {
     await api.logout().catch(() => undefined);
     setMe(null);
-    window.location.assign("/");
+    window.location.assign(BASE_PATH + "/");
   }, []);
 
   useEffect(() => {

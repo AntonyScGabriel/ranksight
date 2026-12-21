@@ -712,6 +712,23 @@ utilisent, ce qui permet de voir les photos depuis un téléphone. Une photo int
   Google Search Console et Bing Webmaster Tools), `SITE_SOCIAL_LINKS` (comptes officiels, séparés par des virgules).
 - Le texte partagé après une réponse contient le lien du site.
 
+## Version anglaise du site (/en)
+
+- Le site anglais est le même code construit une seconde fois avec `SITE_LOCALE=en` : servi sous `/en` (Next.js
+  `basePath`), dans son propre conteneur (`web-en`), Caddy y envoie `/en` et `/en/…`. Même API, mêmes comptes, même
+  session (cookies du même domaine).
+- Les textes restent écrits en français dans le code, entourés de `t("…")` (`apps/web/lib/i18n.ts`) ; leur traduction est
+  dans `apps/web/i18n/en.json` (texte français → texte anglais, repères `{0}`, `{1}` pour les valeurs). Le site français
+  charge un dictionnaire vide. Les textes renvoyés par l'API (messages d'erreur, succès, récompenses, libellés) sont
+  traduits sur le site anglais quand ils figurent mot pour mot dans le dictionnaire.
+- Nouveau texte dans le site : l'entourer de `t("…")`, l'ajouter à `en.json`, puis vérifier avec
+  `npm run i18n:check -w @ranksight/web` (liste les textes sans traduction).
+- Référencement : chaque page déclare sa version dans l'autre langue (balises hreflang, aussi dans le plan du site) ; un
+  bandeau propose l'autre langue aux visiteurs dont le navigateur est dans l'autre langue (jamais de redirection
+  automatique), et le pied de page a un lien « English version » / « Version française ».
+- Pages légales anglaises : traduction pour information, seule la version française fait foi (mention en haut de page).
+- Restent en français : les emails envoyés par l'API, l'administration et l'application mobile.
+
 ## Pages légales et d'information
 
 Mentions légales, CGU, CGV (avec la renonciation au droit de rétractation cochée avant le paiement et l'email de

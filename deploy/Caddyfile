@@ -14,7 +14,14 @@
 
 {$WEB_DOMAIN} {
 	import common
-	reverse_proxy web:3000
+	# Site anglais (seconde construction du site, préfixe /en)
+	@en path /en /en/*
+	handle @en {
+		reverse_proxy web-en:3000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
 }
 
 www.{$WEB_DOMAIN} {

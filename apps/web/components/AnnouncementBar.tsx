@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { AnnouncementDto } from "@ranksight/shared";
 import { api } from "@/lib/api";
+import { t } from "@/lib/i18n";
 
 const STYLE: Record<AnnouncementDto["tone"], string> = {
   info: "border-violet/40 bg-violet/15 text-ink",
@@ -41,14 +42,14 @@ export function AnnouncementBar() {
     setA(null);
   };
   const link = a.link && (a.link.startsWith("/")
-    ? <Link href={a.link} className="ml-2 font-semibold underline">En savoir plus</Link>
-    : <a href={a.link} target="_blank" rel="noreferrer noopener" className="ml-2 font-semibold underline">En savoir plus</a>);
+    ? <Link href={a.link} className="ml-2 font-semibold underline">{t("En savoir plus")}</Link>
+    : <a href={a.link} target="_blank" rel="noreferrer noopener" className="ml-2 font-semibold underline">{t("En savoir plus")}</a>);
 
   return (
     <div role="status" className={`border-b ${STYLE[a.tone]}`}>
       <div className="mx-auto flex max-w-6xl items-start gap-3 px-4 py-2.5 text-sm">
         <p className="flex-1">{a.text}{link}</p>
-        <button onClick={close} aria-label="Fermer l'annonce" className="shrink-0 rounded px-1 text-muted hover:text-ink">✕</button>
+        <button onClick={close} aria-label={t("Fermer l'annonce")} className="shrink-0 rounded px-1 text-muted hover:text-ink">✕</button>
       </div>
     </div>
   );

@@ -8,6 +8,7 @@ import { ReportButton } from "./ReportButton";
 import { Avatar } from "./Header";
 import { PlayerLink } from "./PlayerLink";
 import { FlairBadge } from "./Flair";
+import { t, DATE_LOCALE } from "@/lib/i18n";
 
 /** Conversation privée : historique paginé, envoi, réception en direct, « est en train d'écrire ». */
 export function ChatPanel({
@@ -50,7 +51,7 @@ export function ChatPanel({
         setHasMore(m.length === 50);
         markRead();
       })
-      .catch(() => setError("Impossible de charger la conversation."));
+      .catch(() => setError(t("Impossible de charger la conversation.")));
   }, [friend.id, markRead]);
 
   useEffect(
@@ -105,7 +106,7 @@ export function ChatPanel({
       setMessages((list) => (list.some((x) => x.id === m.id) ? list : [...list, m]));
     } catch (err) {
       setDraft(body);
-      setError(err instanceof ApiError ? err.message : "Message non envoyé, réessaie.");
+      setError(err instanceof ApiError ? err.message : t("Message non envoyé, réessaie."));
     }
   };
 
@@ -122,16 +123,16 @@ export function ChatPanel({
   return (
     <div className="glass flex h-[32rem] flex-col overflow-hidden md:h-[36rem]">
       <header className="flex items-center gap-3 border-b border-line/60 p-4">
-        <button onClick={onBack} className="text-muted lg:hidden" aria-label="Retour à la liste">←</button>
+        <button onClick={onBack} className="text-muted lg:hidden" aria-label={t("Retour à la liste")}>←</button>
         <PlayerLink id={friend.id}><Avatar name={friend.displayName} url={friend.avatarUrl} size={36} frame={friend.flair.frame} /></PlayerLink>
         <div className="flex-1">
           <span className="flex items-center gap-1.5">
             <PlayerLink id={friend.id} className="font-medium">{friend.displayName}</PlayerLink>
             <FlairBadge flair={friend.flair} size={12} />
           </span>
-          <p className="text-xs text-muted">{typing ? "est en train d'écrire…" : `@${friend.username}`}</p>
+          <p className="text-xs text-muted">{typing ? t("est en train d'écrire…") : `@${friend.username}`}</p>
         </div>
-        <button onClick={onRemove} className="text-xs text-muted hover:text-danger">Retirer des amis</button>
+        <button onClick={onRemove} className="text-xs text-muted hover:text-danger">{t("Retirer des amis")}</button>
       </header>
 
       <div
@@ -143,15 +144,15 @@ export function ChatPanel({
         className="flex-1 space-y-2 overflow-y-auto p-4"
       >
         {hasMore && (
-          <button onClick={loadOlder} className="mx-auto block text-xs text-muted hover:text-ink">Messages précédents</button>
+          <button onClick={loadOlder} className="mx-auto block text-xs text-muted hover:text-ink">{t("Messages précédents")}</button>
         )}
-        {messages.length === 0 && !error && <p className="pt-16 text-center text-sm text-muted">Lance la conversation avec {friend.displayName}.</p>}
+        {messages.length === 0 && !error && <p className="pt-16 text-center text-sm text-muted">{t("Lance la conversation avec")} {friend.displayName}.</p>}
         {messages.map((m) => {
           const mine = m.senderId === me;
           return (
             <div key={m.id} className={`group flex items-center gap-2 ${mine ? "justify-end" : "justify-start"}`}>
               <p
-                title={new Date(m.createdAt).toLocaleString("fr-FR")}
+                title={new Date(m.createdAt).toLocaleString(DATE_LOCALE)}
                 className={`max-w-[80%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-sm ${mine ? "rounded-br-sm bg-violet text-white" : "rounded-bl-sm bg-surface-2"}`}
               >
                 {m.body}
@@ -167,12 +168,12 @@ export function ChatPanel({
             </div>
           );
         })}
-        {lastMine?.readAt && <p className="text-right text-[11px] text-muted">Vu</p>}
+        {lastMine?.readAt && <p className="text-right text-[11px] text-muted">{t("Vu")}</p>}
       </div>
 
       <form onSubmit={send} className="flex gap-2 border-t border-line/60 p-3">
-        <input value={draft} onChange={(e) => onDraft(e.target.value)} maxLength={1000} placeholder="Écris un message" className="input" aria-label="Message" />
-        <button disabled={!draft.trim()} className="btn-primary !px-4 !py-2">Envoyer</button>
+        <input value={draft} onChange={(e) => onDraft(e.target.value)} maxLength={1000} placeholder={t("Écris un message")} className="input" aria-label={t("Message")} />
+        <button disabled={!draft.trim()} className="btn-primary !px-4 !py-2">{t("Envoyer")}</button>
       </form>
       {error && <p className="px-4 pb-3 text-xs text-danger">{error}</p>}
     </div>

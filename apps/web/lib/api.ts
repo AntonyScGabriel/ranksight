@@ -69,6 +69,7 @@ import {
   type ChangePasswordInput,
   type SessionDto,
 } from "@ranksight/shared";
+import { t, translateDeep } from "@/lib/i18n";
 
 export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/v1";
 export const WS_URL = new URL(API).origin;
@@ -147,9 +148,9 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     const message = typeof body?.message === "string" ? body.message : body?.message?.message;
-    throw new ApiError(res.status, body?.code ?? body?.message?.code, message);
+    throw new ApiError(res.status, body?.code ?? body?.message?.code, message === undefined ? undefined : t(message));
   }
-  return res.status === 204 ? (undefined as T) : res.json();
+  return res.status === 204 ? (undefined as T) : translateDeep(await res.json());
 }
 
 const post = <T>(path: string, body?: unknown) => request<T>(path, { method: "POST", body: JSON.stringify(body ?? {}) });
@@ -363,10 +364,10 @@ export function uploadToSignedUrl(url: string, file: File, onProgress: (p: numbe
   return new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("PUT", media(url));
-    xhr.setRequestHeader("Content-Type", file.type);
+    xhr.setRequestHeader(t("Content-Type"), file.type);
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
-    xhr.onload = () => (xhr.status < 300 ? resolve() : reject(new Error("L'envoi de la vidéo a échoué.")));
-    xhr.onerror = () => reject(new Error("L'envoi de la vidéo a échoué."));
+    xhr.onload = () => (xhr.status < 300 ? resolve() : reject(new Error(t("L'envoi de la vidéo a échoué."))));
+    xhr.onerror = () => reject(new Error(t("L'envoi de la vidéo a échoué.")));
     xhr.send(file);
   });
 }
@@ -380,7 +381,7 @@ export function videoDuration(file: File) {
       URL.revokeObjectURL(v.src);
       resolve(v.duration);
     };
-    v.onerror = () => reject(new Error("Format vidéo non lisible."));
+    v.onerror = () => reject(new Error(t("Format vidéo non lisible.")));
     v.src = URL.createObjectURL(file);
   });
 }

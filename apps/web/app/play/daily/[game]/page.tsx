@@ -7,6 +7,7 @@ import { DAILY_PER_GAME, type PlayableClipDto } from "@ranksight/shared";
 import { api, type ApiError } from "@/lib/api";
 import { GameRound } from "@/components/GameRound";
 import { ErrorPanel, LoginRequired, NoClip, Panel, Skeleton } from "@/components/States";
+import { t, DATE_LOCALE } from "@/lib/i18n";
 
 type State = { kind: "loading" } | { kind: "ready"; clip: PlayableClipDto & { slot: number }; remaining: number[] } | { kind: "auth" } | { kind: "none" } | { kind: "played"; message: string } | { kind: "error" };
 
@@ -38,7 +39,7 @@ export default function DailyGamePage({ params, searchParams }: { params: Promis
   useEffect(load, [load]);
 
   const back = (
-    <Link href="/play/daily" className="btn-ghost mx-auto w-fit">← Défis du jour</Link>
+    <Link href="/play/daily" className="btn-ghost mx-auto w-fit">{t("← Défis du jour")}</Link>
   );
 
   if (state.kind === "loading") return <Skeleton className="aspect-video" />;
@@ -46,10 +47,10 @@ export default function DailyGamePage({ params, searchParams }: { params: Promis
   if (state.kind === "none") return <NoClip action={back} />;
   if (state.kind === "played") {
     return (
-      <Panel title="Défi déjà joué" text={state.message}>
+      <Panel title={t("Défi déjà joué")} text={state.message}>
         <div className="flex justify-center gap-3">
-          <Link href="/play/daily" className="btn-primary">Autres défis du jour</Link>
-          <Link href="/leaderboard" className="btn-ghost">Classement</Link>
+          <Link href="/play/daily" className="btn-primary">{t("Autres défis du jour")}</Link>
+          <Link href="/leaderboard" className="btn-ghost">{t("Classement")}</Link>
         </div>
       </Panel>
     );
@@ -71,17 +72,17 @@ export default function DailyGamePage({ params, searchParams }: { params: Promis
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="hud-label">
-            Défi du jour n° {clip.slot}/{DAILY_PER_GAME} · {new Date(`${clip.dailyDate}T00:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" })}
+            {t("Défi du jour n°")} {clip.slot}/{DAILY_PER_GAME} · {new Date(`${clip.dailyDate}T00:00:00Z`).toLocaleDateString(DATE_LOCALE, { day: "numeric", month: "long", timeZone: "UTC" })}
           </p>
           <h1 className="font-display text-3xl font-bold">{clip.game.name}</h1>
         </div>
-        <Link href="/play/daily" className="btn-ghost">← Tous les défis</Link>
+        <Link href="/play/daily" className="btn-ghost">{t("← Tous les défis")}</Link>
       </header>
       <GameRound
         key={clip.id}
         clip={clip}
         onNext={() => router.push(remaining.length ? `/play/daily/${game}?slot=${remaining[0]}` : "/play/daily")}
-        nextLabel={remaining.length ? `Défi suivant (${remaining.length} restant${remaining.length > 1 ? "s" : ""})` : "Défis du jour"}
+        nextLabel={remaining.length ? t("Défi suivant ({0} restant{1})", remaining.length, remaining.length > 1 ? "s" : "") : t("Défis du jour")}
       />
     </section>
   );

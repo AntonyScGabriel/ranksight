@@ -10,6 +10,7 @@ import {
 } from "@ranksight/shared";
 import { api, WS_URL } from "./api";
 import { useSession } from "./session";
+import { t as tr } from "@/lib/i18n";
 
 type Listener<T> = (payload: T) => void;
 
@@ -222,23 +223,23 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       {invite && (
         <div role="alert" className="glass animate-rise fixed bottom-20 left-4 right-4 z-50 flex items-center gap-3 p-4 shadow-2xl sm:left-auto sm:max-w-sm md:bottom-6">
           <div className="min-w-0 flex-1">
-            <p className="hud-label text-neon">Duel en direct</p>
-            <p className="mt-1 text-sm"><strong>{invite.opponent?.displayName}</strong> te défie{invite.game ? ` sur ${invite.game.name}` : ""} et t&apos;attend.</p>
+            <p className="hud-label text-neon">{tr("Duel en direct")}</p>
+            <p className="mt-1 text-sm"><strong>{invite.opponent?.displayName}</strong> {tr("te défie")}{invite.game ? ` sur ${invite.game.name}` : ""} {tr("et t'attend.")}</p>
           </div>
-          <Link href={`/versus/${invite.id}`} onClick={() => setInvite(null)} className="btn-primary !px-4 !py-2 text-sm">Rejoindre</Link>
-          <button onClick={() => setInvite(null)} aria-label="Fermer" className="text-muted hover:text-ink">✕</button>
+          <Link href={`/versus/${invite.id}`} onClick={() => setInvite(null)} className="btn-primary !px-4 !py-2 text-sm">{tr("Rejoindre")}</Link>
+          <button onClick={() => setInvite(null)} aria-label={tr("Fermer")} className="text-muted hover:text-ink">✕</button>
         </div>
       )}
       {roomInvite && !invite && (
         <div role="alert" className="glass animate-rise fixed bottom-20 left-4 right-4 z-50 flex items-center gap-3 p-4 shadow-2xl sm:left-auto sm:max-w-sm md:bottom-6">
           <div className="min-w-0 flex-1">
-            <p className="hud-label text-neon">Salon privé</p>
+            <p className="hud-label text-neon">{tr("Salon privé")}</p>
             <p className="mt-1 text-sm">
-              <strong>{roomInvite.from}</strong> t&apos;invite à jouer sur {roomInvite.game.name} ({roomInvite.players}/{roomInvite.maxPlayers} joueurs).
+              <strong>{roomInvite.from}</strong> {tr("t'invite à jouer sur")} {roomInvite.game.name} ({roomInvite.players}/{roomInvite.maxPlayers} {tr("joueurs).")}
             </p>
           </div>
-          <Link href={`/rooms/join/${formatRoomCode(roomInvite.code)}`} onClick={() => setRoomInvite(null)} className="btn-primary !px-4 !py-2 text-sm">Voir</Link>
-          <button onClick={() => setRoomInvite(null)} aria-label="Fermer" className="text-muted hover:text-ink">✕</button>
+          <Link href={`/rooms/join/${formatRoomCode(roomInvite.code)}`} onClick={() => setRoomInvite(null)} className="btn-primary !px-4 !py-2 text-sm">{tr("Voir")}</Link>
+          <button onClick={() => setRoomInvite(null)} aria-label={tr("Fermer")} className="text-muted hover:text-ink">✕</button>
         </div>
       )}
       {toast && (
@@ -247,7 +248,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
           onClick={() => setToast(null)}
           className="glass animate-rise fixed bottom-20 right-4 z-50 max-w-xs p-4 shadow-2xl md:bottom-6"
         >
-          <p className="hud-label text-violet-soft">Nouveau message</p>
+          <p className="hud-label text-violet-soft">{tr("Nouveau message")}</p>
           <p className="mt-1 line-clamp-2 text-sm">{toast.body}</p>
         </Link>
       )}

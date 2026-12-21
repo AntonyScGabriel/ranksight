@@ -82,6 +82,17 @@ services:
     restart: unless-stopped
     depends_on: [api]
 
+  # Site anglais : même code construit en anglais (SITE_LOCALE=en), servi par Caddy sous https://<site>/en
+  web-en:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args:
+        <<: *build-args
+        SITE_LOCALE: en
+    restart: unless-stopped
+    depends_on: [api]
+
   admin:
     build: { context: .., dockerfile: apps/admin/Dockerfile, args: *build-args }
     restart: unless-stopped
@@ -100,7 +111,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddydata:/data
       - caddyconfig:/config
-    depends_on: [web, admin, api]
+    depends_on: [web, web-en, admin, api]
 
   # Sauvegarde de la base chaque nuit (14 jours conservés) dans deploy/backups
   backup:

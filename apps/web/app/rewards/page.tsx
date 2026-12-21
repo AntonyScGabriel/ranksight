@@ -13,14 +13,15 @@ import { BadgeChip, FrameSwatch, TitleText } from "@/components/Flair";
 import { VipBadge } from "@/components/VipBadge";
 import { errorMessage } from "@/components/AuthForm";
 import { ErrorPanel, LoginRequired, Skeleton } from "@/components/States";
+import { t, DATE_LOCALE } from "@/lib/i18n";
 
 const TYPES: CosmeticType[] = ["TITLE", "BADGE", "FRAME"];
 const FIELD: Record<CosmeticType, keyof EquipFlairInput> = { TITLE: "titleId", BADGE: "badgeId", FRAME: "frameId" };
 const SLOT: Record<CosmeticType, keyof FlairDto> = { TITLE: "title", BADGE: "badge", FRAME: "frame" };
 const HELP: Record<CosmeticType, string> = {
-  TITLE: "Affiché sous ton pseudo : chat, classements, duels et profil.",
-  BADGE: "Petite icône à côté de ton pseudo.",
-  FRAME: "Anneau de couleur autour de ta photo de profil.",
+  TITLE: t("Affiché sous ton pseudo : chat, classements, duels et profil."),
+  BADGE: t("Petite icône à côté de ton pseudo."),
+  FRAME: t("Anneau de couleur autour de ta photo de profil."),
 };
 
 /** Mes récompenses : titres, badges et cadres obtenus (à équiper) et ceux qui restent à gagner. */
@@ -49,7 +50,7 @@ export default function RewardsPage() {
   }, [userId, load]);
 
   if (loading) return <Skeleton />;
-  if (!me) return <LoginRequired next="/rewards" text="Connecte-toi pour voir tes titres, badges et cadres." />;
+  if (!me) return <LoginRequired next="/rewards" text={t("Connecte-toi pour voir tes titres, badges et cadres.")} />;
   if (failed) return <ErrorPanel retry={() => { setFailed(false); load(); }} />;
   if (!data) return <Skeleton />;
 
@@ -73,10 +74,10 @@ export default function RewardsPage() {
     <section className="space-y-8">
       <header className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <h1 className="font-display text-3xl font-bold">Titres, badges et cadres</h1>
+          <h1 className="font-display text-3xl font-bold">{t("Titres, badges et cadres")}</h1>
           <p className="text-muted">
-            {total} récompense{total > 1 ? "s" : ""} obtenue{total > 1 ? "s" : ""}. Gagne-en d&apos;autres en montant de niveau et avec les{" "}
-            <Link href="/achievements" className="text-violet-soft hover:underline">succès</Link>.
+            {total} {t("récompense")}{total > 1 ? "s" : ""} {t("obtenue")}{total > 1 ? "s" : ""}{t(". Gagne-en d'autres en montant de niveau et avec les")}{" "}
+            <Link href="/achievements" className="text-violet-soft hover:underline">{t("succès")}</Link>.
           </p>
         </div>
         <Preview name={me.displayName} url={me.avatarUrl} vip={me.vip.active} flair={data.equipped} />
@@ -103,8 +104,8 @@ export default function RewardsPage() {
                 >
                   <span className="grid h-8 w-8 place-items-center rounded-full border border-dashed border-line text-muted">—</span>
                   <span>
-                    <span className="block font-medium">Aucun</span>
-                    <span className="text-xs text-muted">{!current ? "Équipé" : "Ne rien afficher"}</span>
+                    <span className="block font-medium">{t("Aucun")}</span>
+                    <span className="text-xs text-muted">{!current ? t("Équipé") : t("Ne rien afficher")}</span>
                   </span>
                 </button>
               </li>
@@ -120,7 +121,7 @@ export default function RewardsPage() {
                 </li>
               ))}
             </ul>
-            {owned.length === 0 && <p className="text-sm text-muted">Aucun {COSMETIC_TYPE_PLURAL[type].toLowerCase().slice(0, -1)} pour l&apos;instant.</p>}
+            {owned.length === 0 && <p className="text-sm text-muted">{t("Aucun")} {COSMETIC_TYPE_PLURAL[type].toLowerCase().slice(0, -1)} {t("pour l'instant.")}</p>}
           </div>
         );
       })}
@@ -128,8 +129,8 @@ export default function RewardsPage() {
       {data.locked.length > 0 && (
         <div className="space-y-3">
           <div>
-            <h2 className="font-display text-xl font-semibold">À gagner</h2>
-            <p className="text-sm text-muted">Tu es niveau {data.level}.</p>
+            <h2 className="font-display text-xl font-semibold">{t("À gagner")}</h2>
+            <p className="text-sm text-muted">{t("Tu es niveau")} {data.level}.</p>
           </div>
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {data.locked.map((l) => <li key={l.id}><LockedCard item={l} level={data.level} /></li>)}
@@ -160,14 +161,14 @@ function OwnedCard({
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
           {item.type === "TITLE" ? <TitleText title={item} className="!text-xs" /> : <span className="font-medium" style={{ color: item.color }}>{item.name}</span>}
-          {item.isNew && <span className="rounded-full bg-neon px-1.5 text-[10px] font-bold text-void">Nouveau</span>}
+          {item.isNew && <span className="rounded-full bg-neon px-1.5 text-[10px] font-bold text-void">{t("Nouveau")}</span>}
         </span>
         {item.description && !item.hint.includes(item.description) && <span className="mt-0.5 block text-xs text-muted">{item.description}</span>}
         <span className="mt-1 block text-[11px] text-muted">
-          Obtenu : {item.hint} · le {new Date(item.grantedAt).toLocaleDateString("fr-FR")}
+          {t("Obtenu :")} {item.hint} {t("· le")} {new Date(item.grantedAt).toLocaleDateString(DATE_LOCALE)}
         </span>
       </span>
-      <span className={`text-xs ${equipped ? "text-neon" : "text-violet-soft"}`}>{busy ? "…" : equipped ? "Équipé" : "Équiper"}</span>
+      <span className={`text-xs ${equipped ? "text-neon" : "text-violet-soft"}`}>{busy ? "…" : equipped ? t("Équipé") : t("Équiper")}</span>
     </button>
   );
 }
@@ -187,7 +188,7 @@ function LockedCard({ item, level }: { item: LockedCosmeticDto; level: number })
           {description && <p className="text-xs text-muted">{description}</p>}
         </div>
       </div>
-      <p className="text-xs text-muted">Pour l&apos;obtenir : {item.hint}</p>
+      <p className="text-xs text-muted">{t("Pour l'obtenir :")} {item.hint}</p>
       {pct !== null && (
         <div className="h-1.5 rounded-full bg-white/5">
           <div className="h-full rounded-full bg-gradient-to-r from-violet to-neon" style={{ width: `${pct}%` }} />
@@ -208,7 +209,7 @@ function Preview({ name, url, vip, flair }: { name: string; url: string | null; 
           {flair.badge && <BadgeChip badge={flair.badge} size={12} />}
           {vip && <VipBadge />}
         </p>
-        {flair.title ? <TitleText title={flair.title} /> : <p className="text-xs text-muted">Aucun titre</p>}
+        {flair.title ? <TitleText title={flair.title} /> : <p className="text-xs text-muted">{t("Aucun titre")}</p>}
       </div>
     </div>
   );

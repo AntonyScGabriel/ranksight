@@ -9,8 +9,9 @@ import { ClipPlayer } from "@/components/ClipPlayer";
 import { RankPicker } from "@/components/RankPicker";
 import { ErrorPanel, Panel, Skeleton } from "@/components/States";
 import { errorMessage } from "@/components/AuthForm";
+import { t as tr } from "@/lib/i18n";
 
-const VERDICT: Record<number, [string, string]> = { 0: ["EXACT !", "text-success"], 1: ["PRESQUE", "text-neon"], 2: ["PAS LOIN", "text-violet-soft"] };
+const VERDICT: Record<number, [string, string]> = { 0: [tr("EXACT !"), "text-success"], 1: ["PRESQUE", "text-neon"], 2: [tr("PAS LOIN"), "text-violet-soft"] };
 
 /**
  * Essai sans compte : les défis du jour d'hier d'un jeu, jouables sans s'inscrire. Rien n'est enregistré ; à la fin,
@@ -35,17 +36,17 @@ export default function TryPage({ params }: { params: Promise<{ game: string }> 
     api.tryClips(game).then(setData, () => setFailed(true));
   }, [game, valid]);
 
-  if (!valid) return <Panel title="Jeu introuvable"><Link href="/essai" className="btn-primary">Choisir un jeu</Link></Panel>;
+  if (!valid) return <Panel title={tr("Jeu introuvable")}><Link href="/essai" className="btn-primary">{tr("Choisir un jeu")}</Link></Panel>;
   if (failed) return <ErrorPanel retry={() => { setFailed(false); api.tryClips(game).then(setData, () => setFailed(true)); }} />;
   if (!data) return <Skeleton className="h-96" />;
 
   const name = GAME_NAMES[game as GameSlug];
   const clip = data.clips[index];
-  const signup = me ? { href: `/play/daily/${game}`, label: `Jouer les défis ${name} d'aujourd'hui` } : { href: "/signup", label: "Créer mon compte gratuit" };
+  const signup = me ? { href: `/play/daily/${game}`, label: tr("Jouer les défis {0} d'aujourd'hui", name) } : { href: "/signup", label: tr("Créer mon compte gratuit") };
 
   if (!data.clips.length) {
     return (
-      <Panel title={`Pas encore d'essai ${name}`} text="Aucun défi d'hier à rejouer pour ce jeu. Crée ton compte pour jouer les défis d'aujourd'hui.">
+      <Panel title={tr("Pas encore d'essai {0}", name)} text={tr("Aucun défi d'hier à rejouer pour ce jeu. Crée ton compte pour jouer les défis d'aujourd'hui.")}>
         <Link href={signup.href} className="btn-primary">{signup.label}</Link>
       </Panel>
     );
@@ -54,10 +55,10 @@ export default function TryPage({ params }: { params: Promise<{ game: string }> 
   if (!clip) {
     const max = data.clips.length * scoreTable()[0];
     return (
-      <Panel title={`${total} / ${max} points`} text={`Tu as joué les ${data.clips.length} défis ${name} d'hier. Ceux d'aujourd'hui t'attendent : crée ton compte gratuit pour les jouer, garder tes scores et défier tes amis.`}>
+      <Panel title={`${total} / ${max} points`} text={tr("Tu as joué les {0} défis {1} d'hier. Ceux d'aujourd'hui t'attendent : crée ton compte gratuit pour les jouer, garder tes scores et défier tes amis.", data.clips.length, name)}>
         <div className="flex flex-col gap-2">
           <Link href={signup.href} className="btn-primary">{signup.label}</Link>
-          <Link href="/essai" className="btn-ghost justify-center">Essayer un autre jeu</Link>
+          <Link href="/essai" className="btn-ghost justify-center">{tr("Essayer un autre jeu")}</Link>
         </div>
       </Panel>
     );
@@ -72,7 +73,7 @@ export default function TryPage({ params }: { params: Promise<{ game: string }> 
       setResult(r);
       setTotal((t) => t + r.score);
     } catch (e) {
-      setError(errorMessage(e, "Ta réponse n'a pas pu être envoyée, réessaie."));
+      setError(errorMessage(e, tr("Ta réponse n'a pas pu être envoyée, réessaie.")));
     } finally {
       setPending(false);
     }
@@ -84,24 +85,24 @@ export default function TryPage({ params }: { params: Promise<{ game: string }> 
     setResult(null);
   };
 
-  const [label, color] = result ? (VERDICT[result.distance] ?? ["RATÉ", "text-danger"]) : ["", ""];
+  const [label, color] = result ? (VERDICT[result.distance] ?? [tr("RATÉ"), "text-danger"]) : ["", ""];
   const maxPct = result ? Math.max(1, ...Object.values(result.communityDistribution)) : 1;
 
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="hud-label">Essai sans compte · défis {name} d&apos;hier</p>
-          <h1 className="font-display text-3xl font-bold">Défi {index + 1} / {data.clips.length}</h1>
+          <p className="hud-label">{tr("Essai sans compte · défis")} {name} {tr("d'hier")}</p>
+          <h1 className="font-display text-3xl font-bold">{tr("Défi")} {index + 1} / {data.clips.length}</h1>
         </div>
         <p className="text-sm text-muted">
-          Rien n&apos;est enregistré. <Link href="/signup" className="text-ink underline">Crée ton compte</Link> pour jouer les défis du jour.
+          {tr("Rien n'est enregistré.")} <Link href="/signup" className="text-ink underline">{tr("Crée ton compte")}</Link> {tr("pour jouer les défis du jour.")}
         </p>
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <div className="space-y-3">
-          <p className="hud-label">{name} · {Math.round(clip.durationSec)} s</p>
+          <p className="hud-label">{name} · {Math.round(clip.durationSec)} {tr("s")}</p>
           <ClipPlayer key={clip.id} src={media(clip.videoUrl)} poster={clip.posterUrl ? media(clip.posterUrl) : null} onWatched={onWatched} kind={clip.videoKind} durationSec={clip.durationSec} />
         </div>
 
@@ -110,13 +111,13 @@ export default function TryPage({ params }: { params: Promise<{ game: string }> 
             <div>
               <p className={`font-display text-3xl font-bold ${color}`}>{label}</p>
               <p className="text-sm text-muted">
-                Rang réel : <span className="font-semibold text-ink">{result.correctRank.name}</span> · ta réponse : {result.guessedRank.name} ·{" "}
-                <span className="font-semibold text-ink">+{result.score} pts</span>
+                {tr("Rang réel :")} <span className="font-semibold text-ink">{result.correctRank.name}</span> {tr("· ta réponse :")} {result.guessedRank.name} ·{" "}
+                <span className="font-semibold text-ink">+{result.score} {tr("pts")}</span>
               </p>
             </div>
             {Object.keys(result.communityDistribution).length > 0 && (
               <div>
-                <p className="hud-label mb-2">Réponses des joueurs</p>
+                <p className="hud-label mb-2">{tr("Réponses des joueurs")}</p>
                 <ul className="space-y-1">
                   {clip.ranks.map((r) => {
                     const pct = result.communityDistribution[r.id] ?? 0;
@@ -133,19 +134,19 @@ export default function TryPage({ params }: { params: Promise<{ game: string }> 
                 </ul>
               </div>
             )}
-            <button onClick={next} className="btn-primary w-full">{index + 1 < data.clips.length ? "Défi suivant" : "Voir mon score"}</button>
+            <button onClick={next} className="btn-primary w-full">{index + 1 < data.clips.length ? tr("Défi suivant") : tr("Voir mon score")}</button>
           </div>
         ) : (
           <div className="glass space-y-5 p-6">
             <div>
-              <h2 className="font-display text-2xl font-bold">Quel est son rang&nbsp;?</h2>
+              <h2 className="font-display text-2xl font-bold">{tr("Quel est son rang ?")}</h2>
               <p className="text-sm text-muted">
-                {scoreTable().map((pts, d) => (d === 0 ? `Rang exact : ${pts} pts` : `${d} rang${d > 1 ? "s" : ""} d'écart : ${pts}`)).join(" · ")} · au-delà : 0
+                {scoreTable().map((pts, d) => (d === 0 ? tr("Rang exact : {0} pts", pts) : tr("{0} rang{1} d'écart : {2}", d, d > 1 ? "s" : "", pts))).join(" · ")} {tr("· au-delà : 0")}
               </p>
             </div>
             <RankPicker ranks={clip.ranks} value={rankId} onChange={setRankId} disabled={pending} />
             {error && <p className="text-sm text-danger">{error}</p>}
-            <button onClick={submit} disabled={!rankId || pending} className="btn-primary w-full">{pending ? "Validation…" : "Valider"}</button>
+            <button onClick={submit} disabled={!rankId || pending} className="btn-primary w-full">{pending ? tr("Validation…") : tr("Valider")}</button>
           </div>
         )}
       </div>

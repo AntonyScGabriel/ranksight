@@ -17,6 +17,7 @@ import { QuickPlay } from "@/components/QuickPlay";
 import { RecentRoom } from "@/components/RecentRoom";
 import { LoginRequired, Skeleton } from "@/components/States";
 import { VipBadge } from "@/components/VipBadge";
+import { t as tr } from "@/lib/i18n";
 
 /**
  * Salons personnalisés (jamais classés), section à part de l'onglet Duels : « Jouer maintenant », salons publics à
@@ -54,7 +55,7 @@ export default function RoomsPage() {
     setJoinError(null);
     const normalized = normalizeRoomCode(value);
     if (!normalized) {
-      setJoinError("Le code fait 8 caractères (lettres et chiffres), par exemple K7QM-2XPA.");
+      setJoinError(tr("Le code fait 8 caractères (lettres et chiffres), par exemple K7QM-2XPA."));
       return;
     }
     setBusy(true);
@@ -62,55 +63,53 @@ export default function RoomsPage() {
       const room = await api.joinRoom(normalized);
       router.push(`/rooms/${room.id}`);
     } catch (e) {
-      setJoinError(errorMessage(e, "Impossible de rejoindre ce salon."));
+      setJoinError(errorMessage(e, tr("Impossible de rejoindre ce salon.")));
       setBusy(false);
     }
   };
 
   if (loading) return <Skeleton />;
-  if (!me) return <LoginRequired next="/rooms" text="Connecte-toi pour jouer dans un salon. Rejoindre un salon est gratuit." />;
+  if (!me) return <LoginRequired next="/rooms" text={tr("Connecte-toi pour jouer dans un salon. Rejoindre un salon est gratuit.")} />;
   if (!data) return <Skeleton />;
 
   return (
     <section className="space-y-8">
       {idleNotice && (
         <div role="status" data-testid="idle-left" className="glass flex flex-wrap items-center justify-between gap-3 border-warn/60 p-4 text-sm">
-          <p className="text-warn">{ROOM_IDLE_KICKED_MESSAGE}</p>
-          <button onClick={() => setIdleNotice(false)} className="btn-ghost !py-1.5 text-sm">J&apos;ai compris</button>
+          <p className="text-warn">{tr(ROOM_IDLE_KICKED_MESSAGE)}</p>
+          <button onClick={() => setIdleNotice(false)} className="btn-ghost !py-1.5 text-sm">{tr("J'ai compris")}</button>
         </div>
       )}
       <header className="space-y-2">
-        <h1 className="font-display text-3xl font-bold">Salons</h1>
+        <h1 className="font-display text-3xl font-bold">{tr("Salons")}</h1>
         <p className="max-w-2xl text-sm text-muted">
-          Jusqu&apos;à {ROOM_MAX_PLAYERS} joueurs devinent le même clip au même moment. Rejoindre un salon public et y jouer est
-          gratuit ; créer un salon est réservé aux VIP. Parties personnalisées : elles rapportent de l&apos;XP mais ne changent
-          jamais ta cote du <Link href="/ranked" className="text-neon underline">classement compétitif</Link>, réservée aux duels au hasard.
+          {tr("Jusqu'à")} {ROOM_MAX_PLAYERS} {tr("joueurs devinent le même clip au même moment. Rejoindre un salon public et y jouer est gratuit ; créer un salon est réservé aux VIP. Parties personnalisées : elles rapportent de l'XP mais ne changent jamais ta cote du")} <Link href="/ranked" className="text-neon underline">{tr("classement compétitif")}</Link>{tr(", réservée aux duels au hasard.")}
         </p>
       </header>
 
       {data.current && (
         <div className="glass flex flex-wrap items-center justify-between gap-3 border-neon/40 p-5">
           <div>
-            <p className="hud-label text-neon">{ROOM_STATUS_LABEL[data.current.status]} · {ROOM_VISIBILITY_LABEL[data.current.visibility]}</p>
+            <p className="hud-label text-neon">{tr(ROOM_STATUS_LABEL[data.current.status])} · {tr(ROOM_VISIBILITY_LABEL[data.current.visibility])}</p>
             <p className="mt-1 font-display text-lg font-semibold">
-              {data.current.host ? `Salon de ${data.current.host}` : ROOM_SYSTEM_LABEL} · {data.current.game.name} · {data.current.players}/{data.current.maxPlayers} joueurs
+              {data.current.host ? tr("Salon de {0}", data.current.host) : ROOM_SYSTEM_LABEL} · {data.current.game.name} · {data.current.players}/{data.current.maxPlayers} {tr("joueurs")}
             </p>
           </div>
-          <Link href={`/rooms/${data.current.id}`} className="btn-primary">{data.current.status === "ACTIVE" ? "Reprendre la partie" : "Retourner au salon"}</Link>
+          <Link href={`/rooms/${data.current.id}`} className="btn-primary">{data.current.status === "ACTIVE" ? tr("Reprendre la partie") : tr("Retourner au salon")}</Link>
         </div>
       )}
 
       {data.invites.length > 0 && (
         <div className="space-y-3">
-          <h2 className="hud-label">Invitations reçues</h2>
+          <h2 className="hud-label">{tr("Invitations reçues")}</h2>
           <ul className="space-y-3">
             {data.invites.map((i) => (
               <li key={i.roomId} className="glass flex flex-wrap items-center justify-between gap-3 p-4">
                 <p className="text-sm">
-                  <strong>{i.from}</strong> t&apos;invite sur {i.game.name} · {i.players}/{i.maxPlayers} joueurs
+                  <strong>{i.from}</strong> {tr("t'invite sur")} {i.game.name} · {i.players}/{i.maxPlayers} {tr("joueurs")}
                 </p>
                 <div className="flex gap-2">
-                  <button disabled={busy} onClick={() => join(i.code)} className="btn-primary !py-2 text-sm">Rejoindre</button>
+                  <button disabled={busy} onClick={() => join(i.code)} className="btn-primary !py-2 text-sm">{tr("Rejoindre")}</button>
                   <button
                     onClick={async () => {
                       await api.declineRoomInvite(i.roomId).catch(() => undefined);
@@ -118,7 +117,7 @@ export default function RoomsPage() {
                     }}
                     className="btn-ghost"
                   >
-                    Ignorer
+                    {tr("Ignorer")}
                   </button>
                 </div>
               </li>
@@ -131,10 +130,10 @@ export default function RoomsPage() {
         <QuickPlay vip={data.vip} />
         <div className="glass space-y-4 p-6">
           <div className="flex items-center gap-2">
-            <h2 className="font-display text-xl font-semibold">Rejoindre avec un code</h2>
-            <span className="rounded bg-success/15 px-1.5 py-px text-[10px] font-bold uppercase tracking-wider text-success">Gratuit</span>
+            <h2 className="font-display text-xl font-semibold">{tr("Rejoindre avec un code")}</h2>
+            <span className="rounded bg-success/15 px-1.5 py-px text-[10px] font-bold uppercase tracking-wider text-success">{tr("Gratuit")}</span>
           </div>
-          <p className="text-sm text-muted">Pour un salon privé : entre le code donné par ton ami.</p>
+          <p className="text-sm text-muted">{tr("Pour un salon privé : entre le code donné par ton ami.")}</p>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -145,14 +144,14 @@ export default function RoomsPage() {
             <input
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
-              placeholder="K7QM-2XPA"
-              aria-label="Code du salon"
+              placeholder={tr("K7QM-2XPA")}
+              aria-label={tr("Code du salon")}
               autoCapitalize="characters"
               autoComplete="off"
               maxLength={12}
               className="input font-mono tracking-widest"
             />
-            <button disabled={busy || !code.trim()} className="btn-primary shrink-0">Rejoindre</button>
+            <button disabled={busy || !code.trim()} className="btn-primary shrink-0">{tr("Rejoindre")}</button>
           </form>
           {joinError && <p role="alert" className="text-sm text-danger">{joinError}</p>}
         </div>
@@ -164,28 +163,28 @@ export default function RoomsPage() {
 
       <Link href="/tournaments" className="glass flex flex-wrap items-center justify-between gap-3 p-5 transition hover:border-violet">
         <div>
-          <p className="font-display text-lg font-semibold">Tournois privés <span className="text-sm font-normal text-muted">· 4 à 16 joueurs</span></p>
-          <p className="text-sm text-muted">Tableau à élimination directe entre amis. Seul le créateur doit être VIP, l&apos;inscription est gratuite.</p>
+          <p className="font-display text-lg font-semibold">{tr("Tournois privés")} <span className="text-sm font-normal text-muted">{tr("· 4 à 16 joueurs")}</span></p>
+          <p className="text-sm text-muted">{tr("Tableau à élimination directe entre amis. Seul le créateur doit être VIP, l'inscription est gratuite.")}</p>
         </div>
-        <span className="btn-ghost">Ouvrir</span>
+        <span className="btn-ghost">{tr("Ouvrir")}</span>
       </Link>
 
       <div className="glass space-y-3 p-6">
-        <h2 className="font-display text-lg font-semibold">Règles</h2>
+        <h2 className="font-display text-lg font-semibold">{tr("Règles")}</h2>
         <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
-          {ROOM_RULES.map((r) => <li key={r}>{r}</li>)}
+          {ROOM_RULES.map((r) => <li key={r}>{tr(r)}</li>)}
         </ul>
       </div>
 
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="hud-label">Dernières parties</h2>
-          <Link href="/rooms/history" className="text-sm text-neon underline">Historique et statistiques</Link>
+          <h2 className="hud-label">{tr("Dernières parties")}</h2>
+          <Link href="/rooms/history" className="text-sm text-neon underline">{tr("Historique et statistiques")}</Link>
         </div>
         {data.recent.length ? (
           <ul className="space-y-2">{data.recent.map((r) => <RecentRoom key={r.id} r={r} />)}</ul>
         ) : (
-          <p className="text-sm text-muted">Aucune partie terminée pour l&apos;instant.</p>
+          <p className="text-sm text-muted">{tr("Aucune partie terminée pour l'instant.")}</p>
         )}
       </div>
     </section>
@@ -206,7 +205,7 @@ function PublicRooms() {
   const load = useCallback(() => {
     api.publicRooms({ game: game || undefined, mode: mode || undefined, available }).then(
       (r) => { setRooms(r); setError(null); },
-      (e) => setError(errorMessage(e, "La liste des salons n'a pas pu être chargée.")),
+      (e) => setError(errorMessage(e, tr("La liste des salons n'a pas pu être chargée."))),
     );
   }, [game, mode, available]);
   useEffect(() => {
@@ -224,7 +223,7 @@ function PublicRooms() {
       const room = await api.joinPublicRoom(id);
       router.push(`/rooms/${room.id}`);
     } catch (e) {
-      setError(errorMessage(e, "Impossible de rejoindre ce salon."));
+      setError(errorMessage(e, tr("Impossible de rejoindre ce salon.")));
       setJoining(null);
       load();
     }
@@ -233,57 +232,57 @@ function PublicRooms() {
   return (
     <div className="glass space-y-4 p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-display text-xl font-semibold">Salons publics</h2>
-        <button onClick={load} className="btn-ghost !py-1 text-sm">Actualiser</button>
+        <h2 className="font-display text-xl font-semibold">{tr("Salons publics")}</h2>
+        <button onClick={load} className="btn-ghost !py-1 text-sm">{tr("Actualiser")}</button>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="space-y-1 text-sm">
-          <span className="hud-label">Jeu</span>
+          <span className="hud-label">{tr("Jeu")}</span>
           <select value={game} onChange={(e) => setGame(e.target.value as GameSlug | "")} className="input">
-            <option value="">Tous les jeux</option>
+            <option value="">{tr("Tous les jeux")}</option>
             {GAME_SLUGS.map((s) => <option key={s} value={s}>{GAME_NAMES[s]}</option>)}
           </select>
         </label>
         <label className="space-y-1 text-sm">
-          <span className="hud-label">Mode</span>
+          <span className="hud-label">{tr("Mode")}</span>
           <select value={mode} onChange={(e) => setMode(e.target.value as RoomMode | "")} className="input">
-            <option value="">Tous les modes</option>
-            {ROOM_MODES.map((m) => <option key={m} value={m}>{ROOM_MODE_LABEL[m]}</option>)}
+            <option value="">{tr("Tous les modes")}</option>
+            {ROOM_MODES.map((m) => <option key={m} value={m}>{tr(ROOM_MODE_LABEL[m])}</option>)}
           </select>
         </label>
         <label className="flex items-center gap-2 self-end pb-2 text-sm">
           <input type="checkbox" checked={available} onChange={(e) => setAvailable(e.target.checked)} className="h-4 w-4 accent-[var(--color-neon)]" />
-          Places disponibles seulement
+          {tr("Places disponibles seulement")}
         </label>
       </div>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       {!rooms ? (
-        <p className="text-sm text-muted">Chargement des salons…</p>
+        <p className="text-sm text-muted">{tr("Chargement des salons…")}</p>
       ) : rooms.length === 0 ? (
-        <p className="text-sm text-muted">Aucun salon public ne correspond. Les salons gratuits par défaut sont peut-être complets ou en cours : réessaie dans un instant.</p>
+        <p className="text-sm text-muted">{tr("Aucun salon public ne correspond. Les salons gratuits par défaut sont peut-être complets ou en cours : réessaie dans un instant.")}</p>
       ) : (
         <ul className="divide-y divide-line/60">
           {rooms.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="min-w-0 text-sm">
                 <p className="font-semibold">
-                  {r.game.name} · {ROOM_MODE_LABEL[r.mode]}
+                  {r.game.name} · {tr(ROOM_MODE_LABEL[r.mode])}
                   <span className="ml-2 rounded bg-success/15 px-1.5 py-px text-[10px] font-bold uppercase tracking-wider text-success">
-                    {r.system ? ROOM_SYSTEM_LABEL : "Public"}
+                    {r.system ? ROOM_SYSTEM_LABEL : tr("Public")}
                   </span>
                 </p>
                 <p className="text-muted">
-                  {r.host ? `Salon de ${r.host}` : "En attente de joueurs"} · {r.rounds} manches · {r.roundSec} s{r.suddenDeath ? " · mort subite" : ""} · {ROOM_STATUS_LABEL[r.status]}
+                  {r.host ? tr("Salon de {0}", r.host) : tr("En attente de joueurs")} · {r.rounds} {tr("manches ·")} {r.roundSec} {tr("s")}{r.suddenDeath ? tr(" · mort subite") : ""} · {tr(ROOM_STATUS_LABEL[r.status])}
                 </p>
               </div>
               <div className="flex items-center gap-3">
                 <span className={`text-sm font-semibold ${r.joinable ? "" : "text-muted"}`}>{r.players}/{r.maxPlayers}</span>
                 {r.joinable ? (
                   <button disabled={!!joining} onClick={() => join(r.id)} className="btn-primary !py-2 text-sm">
-                    {joining === r.id ? "Connexion…" : "Rejoindre"}
+                    {joining === r.id ? tr("Connexion…") : tr("Rejoindre")}
                   </button>
                 ) : (
-                  <span className="text-xs text-muted">{r.status === "ACTIVE" ? "En cours" : "Complet"}</span>
+                  <span className="text-xs text-muted">{r.status === "ACTIVE" ? tr("En cours") : tr("Complet")}</span>
                 )}
               </div>
             </li>
@@ -312,13 +311,12 @@ function CreateRoom({ vip }: { vip: boolean }) {
   if (!vip) {
     return (
       <div className="glass space-y-3 p-6">
-        <h2 className="flex items-center gap-2 font-display text-xl font-semibold">Créer un salon <VipBadge /></h2>
-        <p className="text-sm text-muted">{ROOM_CREATE_VIP_HINT}</p>
+        <h2 className="flex items-center gap-2 font-display text-xl font-semibold">{tr("Créer un salon")} <VipBadge /></h2>
+        <p className="text-sm text-muted">{tr(ROOM_CREATE_VIP_HINT)}</p>
         <p className="text-sm text-muted">
-          Avantage VIP : salons publics ou privés, tous les modes (chacun pour soi, équipes, Intrus), nombre de manches, temps
-          de réponse et mort subite au choix. Tes amis te rejoignent gratuitement.
+          {tr("Avantage VIP : salons publics ou privés, tous les modes (chacun pour soi, équipes, Intrus), nombre de manches, temps de réponse et mort subite au choix. Tes amis te rejoignent gratuitement.")}
         </p>
-        <Link href="/shop" className="btn-primary inline-flex !py-2 text-sm">Devenir VIP</Link>
+        <Link href="/shop" className="btn-primary inline-flex !py-2 text-sm">{tr("Devenir VIP")}</Link>
       </div>
     );
   }
@@ -331,69 +329,68 @@ function CreateRoom({ vip }: { vip: boolean }) {
       const room = await api.createRoom({ game, visibility, suddenDeath, rounds, roundSec, ...modeSettings(mode) });
       router.push(`/rooms/${room.id}`);
     } catch (e) {
-      setError(errorMessage(e, "Le salon n'a pas pu être créé."));
+      setError(errorMessage(e, tr("Le salon n'a pas pu être créé.")));
       setBusy(false);
     }
   };
 
   return (
     <div className="glass space-y-4 p-6">
-      <h2 className="flex items-center gap-2 font-display text-xl font-semibold">Créer un salon <VipBadge /></h2>
+      <h2 className="flex items-center gap-2 font-display text-xl font-semibold">{tr("Créer un salon")} <VipBadge /></h2>
       <fieldset className="grid gap-3 sm:grid-cols-2">
-        <legend className="hud-label mb-2">Visibilité</legend>
+        <legend className="hud-label mb-2">{tr("Visibilité")}</legend>
         {(["PUBLIC", "PRIVATE"] as const).map((v) => (
           <label key={v} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${visibility === v ? "border-neon" : "border-line/60"}`}>
             <input type="radio" name="visibility" checked={visibility === v} onChange={() => setVisibility(v)} className="mt-1 h-4 w-4 accent-[var(--color-neon)]" />
             <span>
-              <span className="font-semibold">{ROOM_VISIBILITY_LABEL[v]}</span>
-              <span className="block text-muted">{ROOM_VISIBILITY_HINT[v]}</span>
+              <span className="font-semibold">{tr(ROOM_VISIBILITY_LABEL[v])}</span>
+              <span className="block text-muted">{tr(ROOM_VISIBILITY_HINT[v])}</span>
             </span>
           </label>
         ))}
       </fieldset>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <label className="space-y-1 text-sm">
-          <span className="hud-label">Mode</span>
+          <span className="hud-label">{tr("Mode")}</span>
           <select value={mode} onChange={(e) => setMode(e.target.value as RoomMode)} className="input">
-            {ROOM_MODES.map((m) => <option key={m} value={m}>{ROOM_MODE_LABEL[m]}</option>)}
+            {ROOM_MODES.map((m) => <option key={m} value={m}>{tr(ROOM_MODE_LABEL[m])}</option>)}
           </select>
         </label>
         <label className="space-y-1 text-sm">
-          <span className="hud-label">Jeu</span>
+          <span className="hud-label">{tr("Jeu")}</span>
           <select value={game} onChange={(e) => setGame(e.target.value as GameSlug)} className="input">
             {GAME_SLUGS.map((s) => <option key={s} value={s}>{GAME_NAMES[s]}</option>)}
           </select>
         </label>
         <label className="space-y-1 text-sm">
-          <span className="hud-label">Manches</span>
+          <span className="hud-label">{tr("Manches")}</span>
           <select value={rounds} onChange={(e) => setRounds(Number(e.target.value))} className="input">
-            {ROOM_ROUND_CHOICES.map((n) => <option key={n} value={n}>{n} manches</option>)}
+            {ROOM_ROUND_CHOICES.map((n) => <option key={n} value={n}>{n} {tr("manches")}</option>)}
           </select>
         </label>
         <label className="space-y-1 text-sm">
-          <span className="hud-label">Temps de réponse</span>
+          <span className="hud-label">{tr("Temps de réponse")}</span>
           <select value={roundSec} onChange={(e) => setRoundSec(Number(e.target.value))} className="input">
-            {ROOM_TIME_CHOICES.map((n) => <option key={n} value={n}>{n} secondes</option>)}
+            {ROOM_TIME_CHOICES.map((n) => <option key={n} value={n}>{n} {tr("secondes")}</option>)}
           </select>
         </label>
       </div>
       <label className="flex items-start gap-3 text-sm">
         <input type="checkbox" checked={suddenDeath} onChange={(e) => setSuddenDeath(e.target.checked)} className="mt-1 h-4 w-4 accent-[var(--color-neon)]" />
         <span>
-          <span className="font-semibold">Mort subite</span>
+          <span className="font-semibold">{tr("Mort subite")}</span>
           <span className="block text-muted">
-            En cas d&apos;égalité en tête, manche décisive entre les ex aequo (3 joueurs au maximum, puis la réponse la plus rapide).
-            Les autres joueurs n&apos;ont pas besoin d&apos;être VIP.
+            {tr("En cas d'égalité en tête, manche décisive entre les ex aequo (3 joueurs au maximum, puis la réponse la plus rapide). Les autres joueurs n'ont pas besoin d'être VIP.")}
           </span>
         </span>
       </label>
       {mode === "IMPOSTOR" && (
         <p className="text-sm text-muted">
-          Intrus (4 à 8 joueurs) : à chaque manche, un joueur reçoit un autre clip sans le savoir ; après les réponses, tout le monde vote pour le démasquer.
+          {tr("Intrus (4 à 8 joueurs) : à chaque manche, un joueur reçoit un autre clip sans le savoir ; après les réponses, tout le monde vote pour le démasquer.")}
         </p>
       )}
       <button disabled={busy} onClick={create} className="btn-primary w-full sm:w-auto">
-        {busy ? "Création…" : visibility === "PUBLIC" ? "Créer le salon public" : "Créer le salon privé"}
+        {busy ? tr("Création…") : visibility === "PUBLIC" ? tr("Créer le salon public") : tr("Créer le salon privé")}
       </button>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </div>

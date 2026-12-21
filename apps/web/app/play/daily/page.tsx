@@ -6,6 +6,7 @@ import { DAILY_PER_GAME, DAILY_STATUS_LABEL, type DailyGameDto, type DailyOvervi
 import { api, type ApiError } from "@/lib/api";
 import { ErrorPanel, LoginRequired, Skeleton } from "@/components/States";
 import { DailyCountdown } from "@/components/DailyCountdown";
+import { t, DATE_LOCALE } from "@/lib/i18n";
 
 type State = "loading" | "ready" | "auth" | "error";
 
@@ -56,38 +57,38 @@ export default function DailyPage() {
     );
   }
 
-  const date = new Date(`${data.date}T00:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  const date = new Date(`${data.date}T00:00:00Z`).toLocaleDateString(DATE_LOCALE, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   return (
     <section className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="hud-label">{date}</p>
-          <h1 className="font-display text-3xl font-bold">Défis du jour</h1>
+          <h1 className="font-display text-3xl font-bold">{t("Défis du jour")}</h1>
           <p className="text-sm text-muted">
-            {DAILY_PER_GAME} clips par jeu, une seule tentative par défi. Nouveaux clips chaque jour à minuit (UTC).
+            {DAILY_PER_GAME} {t("clips par jeu, une seule tentative par défi. Nouveaux clips chaque jour à minuit (UTC).")}
           </p>
           <DailyCountdown onReset={load} />
         </div>
         <div className="glass flex gap-6 px-5 py-3">
-          <Stat label="Joués" value={`${data.played}/${data.total}`} />
-          <Stat label="Score du jour" value={String(data.totalScore)} />
-          <Stat label="Série" value={`🔥 ${data.dailyStreak}`} />
+          <Stat label={t("Joués")} value={`${data.played}/${data.total}`} />
+          <Stat label={t("Score du jour")} value={String(data.totalScore)} />
+          <Stat label={t("Série")} value={`🔥 ${data.dailyStreak}`} />
         </div>
       </header>
 
       {season && (
         <Link href="/leaderboard?period=season" className="glass flex flex-wrap items-center justify-between gap-3 border-violet/40 p-4 transition hover:brightness-110">
           <div>
-            <p className="hud-label">Classement saisonnier</p>
+            <p className="hud-label">{t("Classement saisonnier")}</p>
             <p className="font-display text-lg font-semibold">{season.info.label}</p>
             <p className="text-sm text-muted">
               {season.info.upcoming
-                ? `Commence le ${new Date(season.info.startsAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" })}`
-                : `Fin le ${new Date(season.info.endsAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" })} · chaque défi du jour compte`}
+                ? t("Commence le {0}", new Date(season.info.startsAt).toLocaleDateString(DATE_LOCALE, { day: "numeric", month: "long", timeZone: "UTC" }))
+                : t("Fin le {0} · chaque défi du jour compte", new Date(season.info.endsAt).toLocaleDateString(DATE_LOCALE, { day: "numeric", month: "long", timeZone: "UTC" }))}
             </p>
           </div>
           <p className="font-display text-xl font-bold">
-            {season.info.upcoming ? "Bientôt" : season.rank ? `#${season.rank} · ${season.score} pts` : "Pas encore classé"} <span className="text-neon">→</span>
+            {season.info.upcoming ? t("Bientôt") : season.rank ? `#${season.rank} · ${season.score} pts` : t("Pas encore classé")} <span className="text-neon">→</span>
           </p>
         </Link>
       )}
@@ -98,12 +99,12 @@ export default function DailyPage() {
 
       {data.total > 0 && data.played >= data.total && (
         <div className="glass flex flex-wrap items-center justify-between gap-3 p-5">
-          <p className="text-muted">Tous les défis du jour sont terminés. Reviens demain pour de nouveaux clips.</p>
+          <p className="text-muted">{t("Tous les défis du jour sont terminés. Reviens demain pour de nouveaux clips.")}</p>
           <div className="flex gap-3">
-            <Link href="/play/infinite" className="btn-primary">Mode Infini</Link>
-            <Link href="/play/higher-lower" className="btn-ghost">Plus haut / Plus bas <span className="ml-1 rounded bg-warn px-1 text-[10px] font-bold text-black">VIP</span></Link>
-            <Link href="/versus" className="btn-ghost">Lancer un duel</Link>
-            <Link href="/leaderboard" className="btn-ghost">Classement</Link>
+            <Link href="/play/infinite" className="btn-primary">{t("Mode Infini")}</Link>
+            <Link href="/play/higher-lower" className="btn-ghost">{t("Plus haut / Plus bas")} <span className="ml-1 rounded bg-warn px-1 text-[10px] font-bold text-black">{t("VIP")}</span></Link>
+            <Link href="/versus" className="btn-ghost">{t("Lancer un duel")}</Link>
+            <Link href="/leaderboard" className="btn-ghost">{t("Classement")}</Link>
           </div>
         </div>
       )}
@@ -133,8 +134,8 @@ function DailyCard({ item }: { item: DailyGameDto }) {
         <div>
           <h2 className="font-display text-2xl font-bold">{game.name}</h2>
           <p className="text-sm text-muted">
-            {played}/{challenges.length} joué{played > 1 ? "s" : ""}
-            {played > 0 && <> · <span className="font-semibold text-ink">{score} pts</span></>}
+            {played}/{challenges.length} {t("joué")}{played > 1 ? "s" : ""}
+            {played > 0 && <> · <span className="font-semibold text-ink">{score} {t("pts")}</span></>}
           </p>
         </div>
         <span
@@ -142,22 +143,22 @@ function DailyCard({ item }: { item: DailyGameDto }) {
             status === "AVAILABLE" ? "bg-success/15 text-success" : status === "PLAYED" ? "bg-violet/20 text-violet-soft" : "bg-white/5 text-muted"
           }`}
         >
-          {DAILY_STATUS_LABEL[status]}
+          {t(DAILY_STATUS_LABEL[status])}
         </span>
       </div>
       <ol className="grid grid-cols-3 gap-2">
         {challenges.map((c) => {
-          const label = `Défi ${c.slot}`;
+          const label = t("Défi {0}", c.slot);
           if (c.status === "AVAILABLE") {
             return (
               <li key={c.slot}>
                 <Link
                   href={`/play/daily/${game.slug}?slot=${c.slot}`}
-                  aria-label={`${game.name} — ${label} disponible`}
+                  aria-label={t("{0} — {1} disponible", game.name, label)}
                   className="flex h-full flex-col items-center justify-center rounded-xl border border-success/40 bg-success/10 px-2 py-3 text-center transition hover:brightness-125"
                 >
                   <span className="text-xs text-muted">{label}</span>
-                  <span className="font-display font-semibold text-neon">Jouer →</span>
+                  <span className="font-display font-semibold text-neon">{t("Jouer →")}</span>
                 </Link>
               </li>
             );
@@ -166,7 +167,7 @@ function DailyCard({ item }: { item: DailyGameDto }) {
             return (
               <li
                 key={c.slot}
-                title={`Rang réel : ${c.result.correctRank.name} · ta réponse : ${c.result.guessedRank.name}`}
+                title={t("Rang réel : {0} · ta réponse : {1}", c.result.correctRank.name, c.result.guessedRank.name)}
                 className="flex flex-col items-center justify-center rounded-xl border border-line bg-white/5 px-2 py-3 text-center"
               >
                 <span className="text-xs text-muted">{label}</span>
@@ -178,17 +179,17 @@ function DailyCard({ item }: { item: DailyGameDto }) {
           return (
             <li key={c.slot} className="flex flex-col items-center justify-center rounded-xl border border-line/50 px-2 py-3 text-center text-muted">
               <span className="text-xs">{label}</span>
-              <span className="text-xs">Bientôt</span>
+              <span className="text-xs">{t("Bientôt")}</span>
             </li>
           );
         })}
       </ol>
       {next && (
         <Link href={`/play/daily/${game.slug}?slot=${next.slot}`} className="mt-auto font-display font-semibold text-neon hover:underline">
-          {played ? "Continuer →" : "Jouer →"}
+          {played ? t("Continuer →") : t("Jouer →")}
         </Link>
       )}
-      {status === "UNAVAILABLE" && <p className="mt-auto text-sm text-muted">De nouveaux clips arrivent bientôt.</p>}
+      {status === "UNAVAILABLE" && <p className="mt-auto text-sm text-muted">{t("De nouveaux clips arrivent bientôt.")}</p>}
     </li>
   );
 }

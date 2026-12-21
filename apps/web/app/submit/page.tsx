@@ -10,6 +10,7 @@ import {
 import { api, ApiError, uploadToSignedUrl, videoDuration } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { LoginRequired, Skeleton } from "@/components/States";
+import { t } from "@/lib/i18n";
 
 
 export default function SubmitPage() {
@@ -52,10 +53,10 @@ export default function SubmitPage() {
         const inv = await api.scoutInvitation(code).catch(() => null);
         setInvitationCode(code);
         setInvitation(inv);
-        if (!inv) setInvitationError("Cette invitation n'est plus valable. Tu peux quand même proposer ton clip.");
+        if (!inv) setInvitationError(t("Cette invitation n'est plus valable. Tu peux quand même proposer ton clip."));
         else if (list.some((g) => g.id === inv.game.id)) setGameId((current) => current || inv.game.id);
       })
-      .catch(() => setError("Impossible de charger la liste des jeux."));
+      .catch(() => setError(t("Impossible de charger la liste des jeux.")));
     api.promoTerms().then(setPromoTerms).catch(() => setPromoTerms(null));
   }, []);
 
@@ -86,15 +87,15 @@ export default function SubmitPage() {
     setError(null);
     if (source === "LINK") return submitLink(pseudo.data);
     if (!file) return;
-    if (!["video/mp4", "video/webm"].includes(file.type)) return setError("Formats acceptés : MP4 ou WebM.");
-    if (file.size > CLIP_MAX_BYTES) return setError(`La vidéo dépasse ${CLIP_MAX_MB} Mo.`);
+    if (!["video/mp4", "video/webm"].includes(file.type)) return setError(t("Formats acceptés : MP4 ou WebM."));
+    if (file.size > CLIP_MAX_BYTES) return setError(t("La vidéo dépasse {0} Mo.", CLIP_MAX_MB));
     let durationSec: number;
     try {
       durationSec = await videoDuration(file);
     } catch {
-      return setError("Cette vidéo ne peut pas être lue.");
+      return setError(t("Cette vidéo ne peut pas être lue."));
     }
-    if (!clipDurationOk(durationSec)) return setError(`Le clip doit durer de ${CLIP_DURATION_LABEL}.`);
+    if (!clipDurationOk(durationSec)) return setError(t("Le clip doit durer de {0}.", t(CLIP_DURATION_LABEL)));
 
     setSending(true);
     try {
@@ -116,14 +117,14 @@ export default function SubmitPage() {
       });
       setDone(true);
     } catch (err) {
-      setError(err instanceof ApiError || err instanceof Error ? err.message : "L'envoi a échoué, réessaie.");
+      setError(err instanceof ApiError || err instanceof Error ? err.message : t("L'envoi a échoué, réessaie."));
     } finally {
       setSending(false);
     }
   };
 
   const submitLink = async (pseudo: string) => {
-    if (!parsedLink || !game) return setError("Seuls les liens YouTube et Medal sont acceptés.");
+    if (!parsedLink || !game) return setError(t("Seuls les liens YouTube et Medal sont acceptés."));
     setSending(true);
     try {
       await api.submitClip({
@@ -142,23 +143,23 @@ export default function SubmitPage() {
       });
       setDone(true);
     } catch (err) {
-      setError(err instanceof ApiError || err instanceof Error ? err.message : "L'envoi a échoué, réessaie.");
+      setError(err instanceof ApiError || err instanceof Error ? err.message : t("L'envoi a échoué, réessaie."));
     } finally {
       setSending(false);
     }
   };
 
   if (loading) return <Skeleton />;
-  if (!me) return <LoginRequired next={invitationCode ? `/submit?invitation=${encodeURIComponent(invitationCode)}` : "/submit"} text="Connecte-toi pour proposer un clip." />;
+  if (!me) return <LoginRequired next={invitationCode ? `/submit?invitation=${encodeURIComponent(invitationCode)}` : "/submit"} text={t("Connecte-toi pour proposer un clip.")} />;
 
   if (done) {
     return (
       <div className="glass animate-rise mx-auto max-w-md space-y-4 p-8 text-center">
-        <h1 className="font-display text-2xl font-bold">Clip envoyé</h1>
-        <p className="text-muted">Il est en attente de validation. Tu peux suivre son statut dans « Mes clips ».</p>
+        <h1 className="font-display text-2xl font-bold">{t("Clip envoyé")}</h1>
+        <p className="text-muted">{t("Il est en attente de validation. Tu peux suivre son statut dans « Mes clips ».")}</p>
         <div className="flex justify-center gap-3">
-          <Link href="/my-clips" className="btn-primary">Mes clips</Link>
-          <button onClick={() => { setDone(false); setFile(null); setLink(""); setStart(""); setProgress(0); setNote(""); setProofUrl(""); setRights(false); }} className="btn-ghost">En proposer un autre</button>
+          <Link href="/my-clips" className="btn-primary">{t("Mes clips")}</Link>
+          <button onClick={() => { setDone(false); setFile(null); setLink(""); setStart(""); setProgress(0); setNote(""); setProofUrl(""); setRights(false); }} className="btn-ghost">{t("En proposer un autre")}</button>
         </div>
       </div>
     );
@@ -167,69 +168,68 @@ export default function SubmitPage() {
   return (
     <section className="mx-auto max-w-xl space-y-6">
       <header>
-        <h1 className="font-display text-3xl font-bold">Proposer un clip</h1>
-        <p className="mt-1 text-muted">Ton clip sera vérifié avant d&apos;être proposé aux autres joueurs.</p>
+        <h1 className="font-display text-3xl font-bold">{t("Proposer un clip")}</h1>
+        <p className="mt-1 text-muted">{t("Ton clip sera vérifié avant d'être proposé aux autres joueurs.")}</p>
       </header>
 
       {invitation && (
         <div className="glass space-y-1 border border-violet/40 p-4 text-sm">
-          <p className="font-semibold">Merci d&apos;avoir répondu à notre invitation !</p>
+          <p className="font-semibold">{t("Merci d'avoir répondu à notre invitation !")}</p>
           <p className="text-muted">
-            Clip concerné : <a href={invitation.url} target="_blank" rel="noreferrer" className="underline">{invitation.title}</a> ({invitation.game.name}).
-            Envoie la vidéo en fichier, ou avec un lien YouTube ou Medal, et indique ton vrai rang. Tu pourras la retirer quand tu veux depuis « Mes clips ».
+            {t("Clip concerné :")} <a href={invitation.url} target="_blank" rel="noreferrer" className="underline">{invitation.title}</a> ({invitation.game.name}{t("). Envoie la vidéo en fichier, ou avec un lien YouTube ou Medal, et indique ton vrai rang. Tu pourras la retirer quand tu veux depuis « Mes clips ».")}
           </p>
         </div>
       )}
       {invitationError && <p className="text-sm text-muted">{invitationError}</p>}
 
       <form onSubmit={submit} className="glass space-y-4 p-6">
-        <Field label="Jeu">
+        <Field label={t("Jeu")}>
           <select value={gameId} onChange={(e) => chooseGame(e.target.value)} required className="input">
-            <option value="">Choisir un jeu</option>
+            <option value="">{t("Choisir un jeu")}</option>
             {games.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </select>
         </Field>
-        <div role="radiogroup" aria-label="Source de la vidéo" className="grid grid-cols-2 gap-2">
+        <div role="radiogroup" aria-label={t("Source de la vidéo")} className="grid grid-cols-2 gap-2">
           {(["FILE", "LINK"] as const).map((s) => (
             <button key={s} type="button" role="radio" aria-checked={source === s} onClick={() => { setSource(s); setError(null); }}
               className={`rounded-xl border px-3 py-2 text-sm font-semibold transition ${source === s ? "border-violet bg-violet/15" : "border-line bg-surface hover:border-violet/60"}`}>
-              {s === "FILE" ? "Fichier vidéo" : "Lien YouTube ou Medal"}
+              {s === "FILE" ? t("Fichier vidéo") : t("Lien YouTube ou Medal")}
             </button>
           ))}
         </div>
         {source === "FILE" ? (
-          <Field label={`Clip vidéo (MP4 ou WebM, ${CLIP_DURATION_LABEL}, ${CLIP_MAX_MB} Mo max)`}>
+          <Field label={t("Clip vidéo (MP4 ou WebM, {0}, {1} Mo max)", t(CLIP_DURATION_LABEL), CLIP_MAX_MB)}>
             <input type="file" accept="video/mp4,video/webm" required onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="block w-full text-sm text-muted file:mr-4 file:rounded-lg file:border-0 file:bg-violet file:px-4 file:py-2 file:text-white" />
           </Field>
         ) : (
           <div className="space-y-4">
-            <Field label="Lien de la vidéo">
+            <Field label={t("Lien de la vidéo")}>
               <input type="url" value={link} onChange={(e) => { setLink(e.target.value); setError(null); }} required placeholder="https://www.youtube.com/watch?v=… ou https://medal.tv/clip/…" className={`input ${link.trim() && !parsedLink ? "border-danger" : ""}`} />
               {link.trim() && !parsedLink ? (
-                <span className="block text-xs text-danger">Seuls les liens YouTube et Medal sont acceptés.</span>
+                <span className="block text-xs text-danger">{t("Seuls les liens YouTube et Medal sont acceptés.")}</span>
               ) : (
                 <span className="block text-xs text-muted">
-                  La vidéo n&apos;est pas copiée : elle est lue depuis {parsedLink ? CLIP_LINK_PROVIDER_LABEL[parsedLink.provider] : "YouTube ou Medal"}.
+                  {t("La vidéo n'est pas copiée : elle est lue depuis")} {parsedLink ? t(CLIP_LINK_PROVIDER_LABEL[parsedLink.provider]) : t("YouTube ou Medal")}.
                 </span>
               )}
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
               {parsedLink?.provider !== "MEDAL" && (
-                <Field label="Début du passage (min:s)">
+                <Field label={t("Début du passage (min:s)")}>
                   <input value={start} onChange={(e) => setStart(e.target.value)} placeholder={formatClipClock(parsedLink?.startSec ?? 0)} className={`input ${startOk ? "" : "border-danger"}`} />
                 </Field>
               )}
-              <Field label={parsedLink?.provider === "MEDAL" ? "Durée du clip (secondes)" : "Durée du passage (secondes)"}>
+              <Field label={parsedLink?.provider === "MEDAL" ? t("Durée du clip (secondes)") : t("Durée du passage (secondes)")}>
                 <input type="number" min={CLIP_MIN_SEC} max={CLIP_MAX_SEC} value={length} onChange={(e) => setLength(e.target.value)} className={`input ${lengthOk ? "" : "border-danger"}`} />
               </Field>
             </div>
             {parsedLink && lengthOk && startOk && (
               <div className="space-y-1.5">
-                <span className="hud-label">Aperçu : ce que verront les joueurs</span>
+                <span className="hud-label">{t("Aperçu : ce que verront les joueurs")}</span>
                 <iframe
                   key={`${parsedLink.videoId}-${startSec}-${lengthSec}`}
                   src={clipEmbedUrl(parsedLink.provider, parsedLink.videoId, startSec, lengthSec)}
-                  title="Aperçu du clip"
+                  title={t("Aperçu du clip")}
                   allow="autoplay; encrypted-media; fullscreen"
                   referrerPolicy="strict-origin-when-cross-origin"
                   className="aspect-video w-full rounded-xl bg-black"
@@ -238,14 +238,14 @@ export default function SubmitPage() {
             )}
           </div>
         )}
-        <Field label="Pseudo en jeu *">
+        <Field label={t("Pseudo en jeu *")}>
           <input
             value={inGamePseudo}
             onChange={(e) => { setInGamePseudo(e.target.value); setPseudoError(null); }}
             onBlur={() => inGamePseudo && setPseudoError(InGamePseudo.safeParse(inGamePseudo).success ? null : firstIssue(InGamePseudo.safeParse(inGamePseudo).error!))}
             required
             maxLength={32}
-            placeholder="Ex. Player123#EUW"
+            placeholder={t("Ex. Player123#EUW")}
             aria-invalid={!!pseudoError}
             className={`input ${pseudoError ? "border-danger" : ""}`}
           />
@@ -253,52 +253,51 @@ export default function SubmitPage() {
             <span className="block text-xs text-danger">{pseudoError}</span>
           ) : (
             <span className="block text-xs text-muted">
-              Le pseudo du joueur dans la partie (Riot ID, nom Steam, Epic…). Il n&apos;est montré aux joueurs qu&apos;après leur réponse.
-              Ton pseudo RankGuess ({me.displayName}) reste distinct.
+              {t("Le pseudo du joueur dans la partie (Riot ID, nom Steam, Epic…). Il n'est montré aux joueurs qu'après leur réponse. Ton pseudo RankGuess (")}{me.displayName}{t(") reste distinct.")}
             </span>
           )}
         </Field>
-        <Field label="Rang réel du joueur">
+        <Field label={t("Rang réel du joueur")}>
           <select value={rankId} onChange={(e) => setRankId(e.target.value)} required disabled={!game} className="input">
-            <option value="">{game ? "Choisir un rang" : "Choisis d'abord un jeu"}</option>
+            <option value="">{game ? t("Choisir un rang") : t("Choisis d'abord un jeu")}</option>
             {game?.ranks.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select>
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Plateforme (facultatif)">
+          <Field label={t("Plateforme (facultatif)")}>
             <select value={platform} onChange={(e) => setPlatform(e.target.value as Platform | "")} disabled={platforms.length < 2} className="input">
-              <option value="">{platforms.length === 1 ? PLATFORM_LABEL[platforms[0]] : "Non précisée"}</option>
-              {platforms.length > 1 && platforms.map((p) => <option key={p} value={p}>{PLATFORM_LABEL[p]}</option>)}
+              <option value="">{platforms.length === 1 ? t(PLATFORM_LABEL[platforms[0]]) : t("Non précisée")}</option>
+              {platforms.length > 1 && platforms.map((p) => <option key={p} value={p}>{t(PLATFORM_LABEL[p])}</option>)}
             </select>
           </Field>
-          <Field label="Région (facultatif)">
+          <Field label={t("Région (facultatif)")}>
             <select value={region} onChange={(e) => setRegion(e.target.value as Region | "")} className="input">
-              <option value="">Non précisée</option>
-              {REGIONS.map((r) => <option key={r} value={r}>{REGION_LABEL[r]}</option>)}
+              <option value="">{t("Non précisée")}</option>
+              {REGIONS.map((r) => <option key={r} value={r}>{t(REGION_LABEL[r])}</option>)}
             </select>
           </Field>
         </div>
-        <Field label="Preuve du rang (facultatif)">
-          <input type="url" value={proofUrl} onChange={(e) => setProofUrl(e.target.value)} placeholder="Lien vers ton profil tracker ou l'historique de la partie" className="input" />
+        <Field label={t("Preuve du rang (facultatif)")}>
+          <input type="url" value={proofUrl} onChange={(e) => setProofUrl(e.target.value)} placeholder={t("Lien vers ton profil tracker ou l'historique de la partie")} className="input" />
         </Field>
-        <Field label="Contexte (facultatif)">
-          <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} rows={3} placeholder="Mode de jeu, saison, ce qu'il faut savoir sur ce clip…" className="input" />
+        <Field label={t("Contexte (facultatif)")}>
+          <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} rows={3} placeholder={t("Mode de jeu, saison, ce qu'il faut savoir sur ce clip…")} className="input" />
         </Field>
         <ul className="list-inside list-disc space-y-1 text-xs text-muted">
-          <li>Le pseudo, le rang et les indices de classement ne doivent pas être visibles.</li>
-          {source === "LINK" && <li>Pour un lien : ni le titre, ni la description, ni la chaîne de la vidéo ne doivent révéler le rang.</li>}
-          <li>Pas de contenu choquant ni de propos offensants.</li>
+          <li>{t("Le pseudo, le rang et les indices de classement ne doivent pas être visibles.")}</li>
+          {source === "LINK" && <li>{t("Pour un lien : ni le titre, ni la description, ni la chaîne de la vidéo ne doivent révéler le rang.")}</li>}
+          <li>{t("Pas de contenu choquant ni de propos offensants.")}</li>
         </ul>
         <label className="flex items-start gap-2 text-sm text-muted">
           <input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} className="mt-1" />
-          Je suis l&apos;auteur de ce clip ou j&apos;ai l&apos;accord de son auteur pour le publier.
+          {t("Je suis l'auteur de ce clip ou j'ai l'accord de son auteur pour le publier.")}
         </label>
         {promoTerms?.enabled && source === "FILE" && (
           <label className="flex items-start gap-2 text-sm text-muted">
             <input type="checkbox" checked={promoConsent} onChange={(e) => setPromoConsent(e.target.checked)} className="mt-1" />
             <span>
-              Facultatif : {promoTerms.label}{" "}
-              <a href="/legal/cgu" target="_blank" className="underline">Conditions (section 4 bis)</a>
+              {t("Facultatif :")} {promoTerms.label}{" "}
+              <Link href="/legal/cgu" target="_blank" className="underline">{t("Conditions (section 4 bis)")}</Link>
             </span>
           </label>
         )}
@@ -306,7 +305,7 @@ export default function SubmitPage() {
           <div className="h-2 rounded-full bg-white/5"><div className="h-full rounded-full bg-neon transition-[width]" style={{ width: `${progress * 100}%` }} /></div>
         )}
         {error && <p className="text-sm text-danger">{error}</p>}
-        <button disabled={!hasVideo || !rankId || !inGamePseudo.trim() || !rights || sending} className="btn-primary w-full">{sending ? "Envoi en cours…" : "Envoyer le clip"}</button>
+        <button disabled={!hasVideo || !rankId || !inGamePseudo.trim() || !rights || sending} className="btn-primary w-full">{sending ? t("Envoi en cours…") : t("Envoyer le clip")}</button>
       </form>
     </section>
   );

@@ -15,6 +15,8 @@ const sentryDsn = process.env.NEXT_PUBLIC_SENTRY_DSN ?? "";
 const sentryOrigin = sentryDsn ? new URL(sentryDsn).origin : "";
 // Stockage S3/R2 en production : les vidéos et photos y sont envoyées directement depuis le navigateur (URL signées)
 const storageOrigin = process.env.S3_ENDPOINT ? new URL(process.env.S3_ENDPOINT).origin : "";
+// Langue du site : français à la racine ; SITE_LOCALE=en construit le site anglais, servi sous /en (voir lib/i18n.ts)
+const locale = process.env.SITE_LOCALE === "en" ? "en" : "fr";
 
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -44,6 +46,9 @@ const securityHeaders = [
 
 const config: NextConfig = {
   transpilePackages: ["@ranksight/shared"],
+  ...(locale === "en" ? { basePath: "/en" } : {}),
+  // Dictionnaire de la langue construite (vide pour le français)
+  turbopack: { resolveAlias: { "@i18n/dict": `./i18n/${locale}.json` } },
   poweredByHeader: false,
   // Image Docker : serveur autonome (NEXT_OUTPUT=standalone dans le Dockerfile)
   ...(process.env.NEXT_OUTPUT === "standalone" ? { output: "standalone" as const, outputFileTracingRoot: path.resolve(process.cwd(), "../..") } : {}),
@@ -52,6 +57,7 @@ const config: NextConfig = {
     NEXT_PUBLIC_ADMIN_URL: process.env.ADMIN_URL ?? "http://localhost:3001",
     NEXT_PUBLIC_SITE_URL: process.env.WEB_URL ?? "http://localhost:3000",
     NEXT_PUBLIC_SENTRY_DSN: sentryDsn,
+    NEXT_PUBLIC_LOCALE: locale,
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

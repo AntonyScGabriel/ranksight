@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { GAME_NAMES, GAME_SLUGS, ROOM_MODES, ROOM_MODE_LABEL, type GameSlug, type RoomMode } from "@ranksight/shared";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/components/AuthForm";
+import { t } from "@/lib/i18n";
 
 /** Attente : nouvelle recherche toutes les 5 secondes, pendant 2 minutes au plus */
 const WAIT_EVERY_MS = 5_000;
@@ -37,7 +38,7 @@ export function QuickPlay({ vip }: { vip: boolean }) {
       }
       return false;
     } catch (e) {
-      setError(errorMessage(e, "Impossible de trouver une partie pour le moment."));
+      setError(errorMessage(e, t("Impossible de trouver une partie pour le moment.")));
       setState("idle");
       return true;
     }
@@ -57,8 +58,8 @@ export function QuickPlay({ vip }: { vip: boolean }) {
       if (Date.now() - waitingSince.current >= WAIT_MAX_MS) {
         setState("none");
         setError(vip
-          ? "Toujours aucune place sur ce jeu et ce mode. Crée un salon public : les prochains joueurs te rejoindront."
-          : "Toujours aucune place sur ce jeu et ce mode. Essaie un autre jeu ou un autre mode, ou réessaie dans un instant.");
+          ? t("Toujours aucune place sur ce jeu et ce mode. Crée un salon public : les prochains joueurs te rejoindront.")
+          : t("Toujours aucune place sur ce jeu et ce mode. Essaie un autre jeu ou un autre mode, ou réessaie dans un instant."));
         return;
       }
       timer.current = setTimeout(poll, WAIT_EVERY_MS);
@@ -80,49 +81,48 @@ export function QuickPlay({ vip }: { vip: boolean }) {
   return (
     <div className="glass space-y-4 p-6">
       <div>
-        <h2 className="font-display text-xl font-semibold">Jouer maintenant</h2>
+        <h2 className="font-display text-xl font-semibold">{t("Jouer maintenant")}</h2>
         <p className="text-sm text-muted">
-          Rejoins tout de suite une partie publique, gratuitement. Partie personnalisée : de l&apos;XP, mais aucun point de
-          classement (seuls les duels au hasard comptent pour le classement).
+          {t("Rejoins tout de suite une partie publique, gratuitement. Partie personnalisée : de l'XP, mais aucun point de classement (seuls les duels au hasard comptent pour le classement).")}
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="space-y-1 text-sm">
-          <span className="hud-label">Jeu</span>
+          <span className="hud-label">{t("Jeu")}</span>
           <select value={game} disabled={state === "searching" || state === "waiting"} onChange={(e) => { setGame(e.target.value as GameSlug); setState("idle"); }} className="input">
             {GAME_SLUGS.map((s) => <option key={s} value={s}>{GAME_NAMES[s]}</option>)}
           </select>
         </label>
         <label className="space-y-1 text-sm">
-          <span className="hud-label">Mode</span>
+          <span className="hud-label">{t("Mode")}</span>
           <select value={mode} disabled={state === "searching" || state === "waiting"} onChange={(e) => { setMode(e.target.value as RoomMode); setState("idle"); }} className="input">
-            {ROOM_MODES.map((m) => <option key={m} value={m}>{ROOM_MODE_LABEL[m]}</option>)}
+            {ROOM_MODES.map((m) => <option key={m} value={m}>{t(ROOM_MODE_LABEL[m])}</option>)}
           </select>
         </label>
       </div>
       {state === "none" ? (
         <div className="space-y-3 rounded-xl border border-line/60 p-4 text-sm">
-          <p>Aucune place libre sur {GAME_NAMES[game]} en mode « {ROOM_MODE_LABEL[mode]} » pour l&apos;instant (salons gratuits complets ou en cours).</p>
+          <p>{t("Aucune place libre sur")} {GAME_NAMES[game]} {t("en mode «")} {t(ROOM_MODE_LABEL[mode])} {t("» pour l'instant (salons gratuits complets ou en cours).")}</p>
           <div className="flex flex-wrap gap-2">
             {vip ? (
-              <button onClick={create} className="btn-primary !py-2">Créer un salon public</button>
+              <button onClick={create} className="btn-primary !py-2">{t("Créer un salon public")}</button>
             ) : (
-              <Link href="/shop" className="btn-ghost">Créer un salon : VIP</Link>
+              <Link href="/shop" className="btn-ghost">{t("Créer un salon : VIP")}</Link>
             )}
-            <button onClick={wait} className={vip ? "btn-ghost" : "btn-primary !py-2"}>Patienter</button>
+            <button onClick={wait} className={vip ? "btn-ghost" : "btn-primary !py-2"}>{t("Patienter")}</button>
           </div>
         </div>
       ) : state === "waiting" ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neon/40 p-4 text-sm" aria-live="polite">
-          <p>Recherche d&apos;un salon… tu rejoindras le premier qui s&apos;ouvre.</p>
+          <p>{t("Recherche d'un salon… tu rejoindras le premier qui s'ouvre.")}</p>
           <div className="flex gap-2">
-            {vip && <button onClick={create} className="btn-ghost">Créer plutôt</button>}
-            <button onClick={stopWaiting} className="btn-ghost">Arrêter</button>
+            {vip && <button onClick={create} className="btn-ghost">{t("Créer plutôt")}</button>}
+            <button onClick={stopWaiting} className="btn-ghost">{t("Arrêter")}</button>
           </div>
         </div>
       ) : (
         <button onClick={search} disabled={state === "searching"} className="btn-primary w-full sm:w-auto">
-          {state === "searching" ? "Recherche…" : "Jouer maintenant"}
+          {state === "searching" ? t("Recherche…") : t("Jouer maintenant")}
         </button>
       )}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}

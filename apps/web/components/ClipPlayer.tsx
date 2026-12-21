@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ClipVideoKind } from "@ranksight/shared";
+import { t } from "@/lib/i18n";
 
 /**
  * Lecteur de clip : mesure le temps réellement regardé (envoyé à l'API pour l'anti-triche),
@@ -49,7 +50,7 @@ export function EmbedPlayer({ src, kind, durationSec, onWatched }: { src: string
 
   return (
     <div className="glass relative overflow-hidden">
-      <iframe src={src} title="Clip" allow="autoplay; encrypted-media; fullscreen" referrerPolicy="strict-origin-when-cross-origin" className="aspect-video w-full bg-black" />
+      <iframe src={src} title={t("Clip")} allow="autoplay; encrypted-media; fullscreen" referrerPolicy="strict-origin-when-cross-origin" className="aspect-video w-full bg-black" />
       {kind === "MEDAL" && (
         <>
           <div aria-hidden className="absolute inset-x-0 top-0 h-14" onContextMenu={(e) => e.preventDefault()} />
@@ -95,7 +96,7 @@ function FilePlayer({ src, poster, onWatched }: { src: string; poster?: string |
         autoPlay
         muted
         controls
-        controlsList="nodownload noplaybackrate"
+        controlsList={t("nodownload noplaybackrate")}
         disablePictureInPicture
         onContextMenu={(e) => e.preventDefault()}
         onEnded={() => setEnded(true)}
@@ -109,7 +110,7 @@ function FilePlayer({ src, poster, onWatched }: { src: string; poster?: string |
           onClick={() => ref.current?.play()}
           className="absolute right-3 top-3 rounded-lg bg-black/60 px-3 py-1.5 text-xs text-ink backdrop-blur"
         >
-          ↻ Revoir
+          {t("↻ Revoir")}
         </button>
       )}
     </div>

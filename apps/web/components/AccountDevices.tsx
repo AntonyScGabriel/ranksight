@@ -4,8 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import type { SessionDto } from "@ranksight/shared";
 import { api } from "@/lib/api";
 import { errorMessage } from "./AuthForm";
+import { t, DATE_LOCALE } from "@/lib/i18n";
 
-const when = (iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const when = (iso: string) => new Date(iso).toLocaleString(DATE_LOCALE, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** Profil : appareils connectés au compte, chacun déconnectable (celui-ci se ferme avec « Se déconnecter ») */
 export function AccountDevices() {
@@ -29,9 +30,9 @@ export function AccountDevices() {
 
   return (
     <div className="space-y-2" data-testid="devices">
-      <p className="text-sm text-muted">Appareils connectés</p>
+      <p className="text-sm text-muted">{t("Appareils connectés")}</p>
       {sessions === null ? (
-        <p className="text-xs text-muted">Chargement…</p>
+        <p className="text-xs text-muted">{t("Chargement…")}</p>
       ) : (
         <ul className="space-y-2">
           {sessions.map((s) => (
@@ -39,12 +40,12 @@ export function AccountDevices() {
               <div className="min-w-0 flex-1">
                 <p className="truncate">
                   {s.device}
-                  {s.current && <span className="ml-2 rounded-full bg-success/15 px-2 py-0.5 text-xs text-success">cet appareil</span>}
+                  {s.current && <span className="ml-2 rounded-full bg-success/15 px-2 py-0.5 text-xs text-success">{t("cet appareil")}</span>}
                 </p>
-                <p className="text-xs text-muted">Connecté le {when(s.createdAt)} · actif le {when(s.lastActiveAt)}</p>
+                <p className="text-xs text-muted">{t("Connecté le")} {when(s.createdAt)} {t("· actif le")} {when(s.lastActiveAt)}</p>
               </div>
               {!s.current && (
-                <button onClick={() => revoke(s)} className="text-xs text-muted hover:text-danger">Déconnecter</button>
+                <button onClick={() => revoke(s)} className="text-xs text-muted hover:text-danger">{t("Déconnecter")}</button>
               )}
             </li>
           ))}

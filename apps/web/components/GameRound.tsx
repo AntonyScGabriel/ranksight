@@ -8,6 +8,7 @@ import { api, ApiError, media } from "@/lib/api";
 import { ClipPlayer } from "./ClipPlayer";
 import { RankPicker } from "./RankPicker";
 import { ResultCard } from "./ResultCard";
+import { t } from "@/lib/i18n";
 
 /** Une manche : clip → choix du rang → validation → résultat. Partagé par les défis du jour et le mode Infini. */
 export function GameRound({
@@ -38,7 +39,7 @@ export function GameRound({
       setResult(r);
       onResult?.(r);
     } catch (e) {
-      setError(e instanceof ApiError && e.code === "ALREADY_ANSWERED" ? e.message : errorMessage(e, "Ta réponse n'a pas pu être envoyée, réessaie."));
+      setError(e instanceof ApiError && e.code === "ALREADY_ANSWERED" ? e.message : errorMessage(e, t("Ta réponse n'a pas pu être envoyée, réessaie.")));
     } finally {
       setPending(false);
     }
@@ -48,8 +49,8 @@ export function GameRound({
     <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <p className="hud-label">{clip.game.name} · {Math.round(clip.durationSec)} s</p>
-          <p className="hud-label">Difficulté {"◆".repeat(clip.difficulty)}{"◇".repeat(5 - clip.difficulty)}</p>
+          <p className="hud-label">{clip.game.name} · {Math.round(clip.durationSec)} {t("s")}</p>
+          <p className="hud-label">{t("Difficulté")} {"◆".repeat(clip.difficulty)}{"◇".repeat(5 - clip.difficulty)}</p>
         </div>
         <ClipPlayer src={media(clip.videoUrl)} poster={clip.posterUrl ? media(clip.posterUrl) : null} onWatched={onWatched} kind={clip.videoKind} durationSec={clip.durationSec} />
         <button
@@ -57,7 +58,7 @@ export function GameRound({
           disabled={reported}
           className="text-xs text-muted hover:text-danger disabled:hover:text-muted"
         >
-          {reported ? "Merci, le clip sera vérifié." : "⚑ Signaler ce clip"}
+          {reported ? t("Merci, le clip sera vérifié.") : t("⚑ Signaler ce clip")}
         </button>
       </div>
 
@@ -66,15 +67,15 @@ export function GameRound({
       ) : (
         <div className="glass space-y-5 p-6">
           <div>
-            <h2 className="font-display text-2xl font-bold">Quel est son rang&nbsp;?</h2>
+            <h2 className="font-display text-2xl font-bold">{t("Quel est son rang ?")}</h2>
             <p className="text-sm text-muted">
-              {scoreTable().map((pts, d) => (d === 0 ? `Rang exact : ${pts} pts` : `${d} rang${d > 1 ? "s" : ""} d'écart : ${pts}`)).join(" · ")} · au-delà : 0
+              {scoreTable().map((pts, d) => (d === 0 ? t("Rang exact : {0} pts", pts) : t("{0} rang{1} d'écart : {2}", d, d > 1 ? "s" : "", pts))).join(" · ")} {t("· au-delà : 0")}
             </p>
           </div>
           <RankPicker ranks={clip.ranks} value={rankId} onChange={setRankId} disabled={pending} />
           {error && <p className="text-sm text-danger">{error}</p>}
           <button onClick={submit} disabled={!rankId || pending} className="btn-primary w-full">
-            {pending ? "Validation…" : "Valider"}
+            {pending ? t("Validation…") : t("Valider")}
           </button>
         </div>
       )}

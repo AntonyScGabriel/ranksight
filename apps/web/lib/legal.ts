@@ -1,3 +1,5 @@
+import { t } from "@/lib/i18n";
+
 /**
  * Informations légales de l'éditeur, lues dans le .env (variables LEGAL_*) au moment de la construction du site.
  * Elles sont obligatoires pour un site public (loi pour la confiance dans l'économie numérique, art. 6)
@@ -11,7 +13,7 @@ export const LEGAL = {
   address: v("LEGAL_ADDRESS"),
   email: v("LEGAL_EMAIL"),
   siret: v("LEGAL_SIRET"),
-  vatNote: v("LEGAL_VAT_NOTE") ?? "TVA non applicable, article 293 B du Code général des impôts",
+  vatNote: v("LEGAL_VAT_NOTE") ?? t("TVA non applicable, article 293 B du Code général des impôts"),
   director: v("LEGAL_DIRECTOR") ?? v("LEGAL_PUBLISHER_NAME"),
   hostName: v("LEGAL_HOST_NAME"),
   hostAddress: v("LEGAL_HOST_ADDRESS"),
@@ -24,4 +26,4 @@ export const LEGAL = {
 };
 
 /** Valeur non renseignée dans le .env : affichée telle quelle pour être repérée avant la mise en ligne */
-export const orMissing = (value: string | null) => value ?? "Non renseigné";
+export const orMissing = (value: string | null) => value ?? t("Non renseigné");

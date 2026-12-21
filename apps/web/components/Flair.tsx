@@ -1,4 +1,5 @@
 import { BADGE_ICONS, type BadgeIcon, type CosmeticRefDto, type FlairDto } from "@ranksight/shared";
+import { t } from "@/lib/i18n";
 
 /** Icône d'un badge (traits SVG de la couleur du badge) */
 export function CosmeticIcon({ icon, color, size = 14 }: { icon: string | null; color: string; size?: number }) {
@@ -16,7 +17,7 @@ export function BadgeChip({ badge, size = 14 }: { badge: Pick<CosmeticRefDto, "n
   return (
     <span
       title={badge.hint ? `${badge.name} — ${badge.hint}` : badge.name}
-      aria-label={`Badge ${badge.name}`}
+      aria-label={t("Badge {0}", badge.name)}
       className="inline-grid shrink-0 place-items-center rounded-md align-middle"
       style={{ width: size + 8, height: size + 8, background: `${badge.color}1f`, border: `1px solid ${badge.color}66` }}
     >
@@ -28,7 +29,7 @@ export function BadgeChip({ badge, size = 14 }: { badge: Pick<CosmeticRefDto, "n
 /** Titre équipé, sous ou à côté du pseudo */
 export function TitleText({ title, className = "" }: { title: Pick<CosmeticRefDto, "name" | "color"> & { hint?: string }; className?: string }) {
   return (
-    <span title={title.hint ? `Titre « ${title.name} » — ${title.hint}` : undefined} className={`text-[11px] font-semibold uppercase tracking-wider ${className}`} style={{ color: title.color }}>
+    <span title={title.hint ? t("Titre « {0} » — {1}", title.name, title.hint) : undefined} className={`text-[11px] font-semibold uppercase tracking-wider ${className}`} style={{ color: title.color }}>
       {title.name}
     </span>
   );

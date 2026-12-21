@@ -13,8 +13,9 @@ import { FlairBadge } from "@/components/Flair";
 import { PlayerLink } from "@/components/PlayerLink";
 import { LoginRequired, Skeleton } from "@/components/States";
 import { VipBadge } from "@/components/VipBadge";
+import { t as tr, DATE_LOCALE } from "@/lib/i18n";
 
-const scopeName = (s: RatingScope) => (s === "global" ? "Global" : GAME_NAMES[s as GameSlug]);
+const scopeName = (s: RatingScope) => (s === "global" ? tr("Global") : GAME_NAMES[s as GameSlug]);
 
 /** Classement compétitif : cote globale et par jeu, alimentée par les seuls duels au hasard ; saison, progression, historique. */
 export default function RankedPage() {
@@ -36,7 +37,7 @@ export default function RankedPage() {
   }, [me]);
 
   if (loading) return <Skeleton />;
-  if (!me) return <LoginRequired next="/ranked" text="Connecte-toi pour voir le classement compétitif." />;
+  if (!me) return <LoginRequired next="/ranked" text={tr("Connecte-toi pour voir le classement compétitif.")} />;
 
   // Classement affiché seulement s'il correspond à l'onglet choisi (sinon chargement en cours)
   const shown = board?.scope === scope ? board : null;
@@ -48,21 +49,21 @@ export default function RankedPage() {
     <section className="space-y-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-2">
-          <h1 className="font-display text-3xl font-bold">Classement compétitif</h1>
+          <h1 className="font-display text-3xl font-bold">{tr("Classement compétitif")}</h1>
           <p className="max-w-2xl text-sm text-muted">
-            Ta cote monte et descend avec tes duels « au hasard ». Les duels entre amis, les salons et les tournois ne comptent pas, et le VIP n&apos;apporte aucun point.
+            {tr("Ta cote monte et descend avec tes duels « au hasard ». Les duels entre amis, les salons et les tournois ne comptent pas, et le VIP n'apporte aucun point.")}
           </p>
           <p className="text-sm">
             {season
-              ? <>{season.name} · fin le {new Date(season.endsAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</>
-              : "Entre deux saisons : tes duels comptent pour la prochaine."}{" "}
-            · <Link href="/ranked/seasons" className="text-neon underline">Saisons précédentes</Link>
+              ? <>{season.name} {tr("· fin le")} {new Date(season.endsAt).toLocaleDateString(DATE_LOCALE, { day: "numeric", month: "long" })}</>
+              : tr("Entre deux saisons : tes duels comptent pour la prochaine.")}{" "}
+            · <Link href="/ranked/seasons" className="text-neon underline">{tr("Saisons précédentes")}</Link>
           </p>
         </div>
-        <Link href="/versus" className="btn-primary">Lancer un duel au hasard</Link>
+        <Link href="/versus" className="btn-primary">{tr("Lancer un duel au hasard")}</Link>
       </header>
 
-      <div role="tablist" aria-label="Classement" className="flex flex-wrap gap-2">
+      <div role="tablist" aria-label={tr("Classement")} className="flex flex-wrap gap-2">
         {RATING_SCOPES.map((s) => (
           <button
             key={s}
@@ -83,7 +84,7 @@ export default function RankedPage() {
           ) : shown.entries.length ? (
             <table className="w-full min-w-[28rem] text-sm">
               <thead className="text-left text-muted">
-                <tr><th className="px-3 py-2 font-normal">#</th><th className="font-normal">Joueur</th><th className="font-normal">Palier</th><th className="font-normal">Duels</th><th className="pr-3 text-right font-normal">Cote</th></tr>
+                <tr><th className="px-3 py-2 font-normal">#</th><th className="font-normal">{tr("Joueur")}</th><th className="font-normal">{tr("Palier")}</th><th className="font-normal">{tr("Duels")}</th><th className="pr-3 text-right font-normal">{tr("Cote")}</th></tr>
               </thead>
               <tbody>
                 {shown.entries.map((e) => {
@@ -99,8 +100,8 @@ export default function RankedPage() {
                           {e.vip && <VipBadge />}
                         </PlayerLink>
                       </td>
-                      <td style={{ color: t.color }}>{t.name}</td>
-                      <td className="text-muted">{e.games} · {e.wins} V</td>
+                      <td style={{ color: t.color }}>{tr(t.name)}</td>
+                      <td className="text-muted">{e.games} · {e.wins} {tr("V")}</td>
                       <td className="pr-3 text-right font-display text-lg font-bold">{e.rating}</td>
                     </tr>
                   );
@@ -108,60 +109,60 @@ export default function RankedPage() {
               </tbody>
             </table>
           ) : (
-            <p className="p-6 text-center text-sm text-muted">Personne n&apos;a encore {RATING_MIN_GAMES} duels classés ici. Sois le premier !</p>
+            <p className="p-6 text-center text-sm text-muted">{tr("Personne n'a encore")} {RATING_MIN_GAMES} {tr("duels classés ici. Sois le premier !")}</p>
           )}
         </div>
 
         <aside className="space-y-6">
           <div className="glass space-y-2 p-6 text-center">
-            <p className="hud-label">Ma cote · {scopeName(scope)}</p>
+            <p className="hud-label">{tr("Ma cote ·")} {scopeName(scope)}</p>
             <p className="font-display text-5xl font-bold">{my?.rating ?? RATING_START}</p>
-            <p className="font-semibold" style={{ color: tier.color }}>{tier.name}{my?.provisional ? " · placement en cours" : ""}</p>
+            <p className="font-semibold" style={{ color: tier.color }}>{tr(tier.name)}{my?.provisional ? tr(" · placement en cours") : ""}</p>
             {progress.next ? (
               <div className="space-y-1 pt-1">
-                <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress.progress * 100)} aria-label={`Progression vers ${progress.next.name}`}>
+                <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress.progress * 100)} aria-label={tr("Progression vers {0}", progress.next.name)}>
                   <div className="h-full" style={{ width: `${progress.progress * 100}%`, background: progress.next.color }} />
                 </div>
-                <p className="text-xs text-muted">{progress.pointsToNext} point{progress.pointsToNext! > 1 ? "s" : ""} avant {progress.next.name}</p>
+                <p className="text-xs text-muted">{progress.pointsToNext} {tr("point")}{progress.pointsToNext! > 1 ? "s" : ""} {tr("avant")} {tr(progress.next.name)}</p>
               </div>
             ) : (
-              <p className="text-xs text-muted">Rang le plus haut atteint</p>
+              <p className="text-xs text-muted">{tr("Rang le plus haut atteint")}</p>
             )}
             <p className="text-sm text-muted">
               {my
                 ? my.rank
-                  ? `${my.rank === 1 ? "1re" : `${my.rank}e`} place · ${my.wins} V / ${my.losses} D / ${my.draws} N · record ${my.peak}`
+                  ? tr("{0} place · {1} V / {2} D / {3} N · record {4}", my.rank === 1 ? "1re" : `${my.rank}e`, my.wins, my.losses, my.draws, my.peak)
                   : `${my.games}/${RATING_MIN_GAMES} duels cette saison pour apparaître dans le classement`
-                : "Pas encore de duel classé ici."}
+                : tr("Pas encore de duel classé ici.")}
             </p>
           </div>
           <div className="glass space-y-2 p-6">
-            <h2 className="font-display text-lg font-semibold">Règles</h2>
-            <ul className="list-disc space-y-1 pl-5 text-sm text-muted">{RATING_RULES.map((r) => <li key={r}>{r}</li>)}</ul>
+            <h2 className="font-display text-lg font-semibold">{tr("Règles")}</h2>
+            <ul className="list-disc space-y-1 pl-5 text-sm text-muted">{RATING_RULES.map((r) => <li key={r}>{tr(r)}</li>)}</ul>
           </div>
         </aside>
       </div>
 
       {mine && mine.history.length > 0 && (
         <div className="glass overflow-x-auto p-6">
-          <h2 className="mb-3 font-display text-lg font-semibold">Mes derniers duels classés</h2>
+          <h2 className="mb-3 font-display text-lg font-semibold">{tr("Mes derniers duels classés")}</h2>
           <table className="w-full min-w-[30rem] text-sm">
             <thead className="text-left text-muted">
-              <tr><th className="py-1 font-normal">Date</th><th className="font-normal">Classement</th><th className="font-normal">Adversaire</th><th className="font-normal">Résultat</th><th className="text-right font-normal">Cote</th></tr>
+              <tr><th className="py-1 font-normal">{tr("Date")}</th><th className="font-normal">{tr("Classement")}</th><th className="font-normal">{tr("Adversaire")}</th><th className="font-normal">{tr("Résultat")}</th><th className="text-right font-normal">{tr("Cote")}</th></tr>
             </thead>
             <tbody>
               {mine.history.map((h) => (
                 <tr key={`${h.matchId}-${h.scope}`} className="border-t border-line/60">
-                  <td className="py-2 text-muted">{new Date(h.createdAt).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</td>
+                  <td className="py-2 text-muted">{new Date(h.createdAt).toLocaleDateString(DATE_LOCALE, { day: "numeric", month: "short" })}</td>
                   <td>{scopeName(h.scope)}</td>
                   <td>{h.opponent}</td>
-                  <td>{h.result === "WIN" ? "Victoire" : h.result === "LOSS" ? "Défaite" : "Nul"}</td>
+                  <td>{h.result === "WIN" ? tr("Victoire") : h.result === "LOSS" ? tr("Défaite") : tr("Nul")}</td>
                   <td className="text-right">
                     {h.counted ? (
                       <>{h.after} <span className={h.delta > 0 ? "text-success" : h.delta < 0 ? "text-danger" : "text-muted"}>({h.delta > 0 ? "+" : ""}{h.delta})</span></>
                     ) : (
-                      <span className="text-muted" title={h.reason ? RATING_UNCOUNTED_LABEL[h.reason] : undefined}>
-                        {h.reason === "EARLY_FORFEIT" ? "abandon immédiat : non compté" : "ne compte pas (limite par adversaire)"}
+                      <span className="text-muted" title={h.reason ? tr(RATING_UNCOUNTED_LABEL[h.reason]) : undefined}>
+                        {h.reason === "EARLY_FORFEIT" ? tr("abandon immédiat : non compté") : tr("ne compte pas (limite par adversaire)")}
                       </span>
                     )}
                   </td>

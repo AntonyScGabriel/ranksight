@@ -13,6 +13,7 @@ import { Panel, Skeleton } from "@/components/States";
 import { VipBadge } from "@/components/VipBadge";
 import { ReportButton } from "@/components/ReportButton";
 import { BadgeChip, FlairBadge, FrameSwatch, TitleText } from "@/components/Flair";
+import { t, DATE_LOCALE } from "@/lib/i18n";
 
 /** Profil public d'un joueur, avec les actions d'amitié et de duel. */
 export default function PlayerPage({ params }: { params: Promise<{ id: string }> }) {
@@ -59,35 +60,35 @@ export default function PlayerPage({ params }: { params: Promise<{ id: string }>
   const unfriend = async () => {
     if (!p) return;
     const ok = await confirm({
-      title: "Retirer cet ami ?",
-      message: `${p.displayName} ne fera plus partie de tes amis et votre conversation ne sera plus accessible.`,
-      confirmLabel: "Retirer",
+      title: t("Retirer cet ami ?"),
+      message: t("{0} ne fera plus partie de tes amis et votre conversation ne sera plus accessible.", p.displayName),
+      confirmLabel: t("Retirer"),
       danger: true,
     });
-    if (ok !== false) void act(() => api.removeFriend(p.id), `${p.displayName} a été retiré de tes amis.`);
+    if (ok !== false) void act(() => api.removeFriend(p.id), t("{0} a été retiré de tes amis.", p.displayName));
   };
 
   const block = async () => {
     if (!p) return;
     const ok = await confirm({
-      title: `Bloquer ${p.displayName} ?`,
-      message: "Vous ne serez plus amis, il ne pourra plus t'écrire, t'envoyer de demande d'ami ni te défier, et tu ne verras plus ses messages dans le chat global.",
-      confirmLabel: "Bloquer",
+      title: t("Bloquer {0} ?", p.displayName),
+      message: t("Vous ne serez plus amis, il ne pourra plus t'écrire, t'envoyer de demande d'ami ni te défier, et tu ne verras plus ses messages dans le chat global."),
+      confirmLabel: t("Bloquer"),
       danger: true,
     });
-    if (ok !== false) void act(() => api.block(p.id), `${p.displayName} est bloqué.`);
+    if (ok !== false) void act(() => api.block(p.id), t("{0} est bloqué.", p.displayName));
   };
 
-  if (missing) return <Panel title="Joueur introuvable" text="Ce compte n'existe pas ou a été supprimé." />;
+  if (missing) return <Panel title={t("Joueur introuvable")} text={t("Ce compte n'existe pas ou a été supprimé.")} />;
   if (!p) return <Skeleton />;
 
   const stats: [string, string | number][] = [
-    ["Niveau", p.level],
-    ["Réponses", p.stats.totalGuesses],
-    ["Rangs exacts", p.stats.totalGuesses ? `${Math.round(p.stats.exactRate * 100)} %` : "—"],
-    ["Record de victoires", p.stats.bestWinStreak],
-    ["Meilleure série", `${p.stats.bestDailyStreak} j`],
-    ["Record Infini", p.stats.infiniteBest],
+    [t("Niveau"), p.level],
+    [t("Réponses"), p.stats.totalGuesses],
+    [t("Rangs exacts"), p.stats.totalGuesses ? `${Math.round(p.stats.exactRate * 100)} %` : "—"],
+    [t("Record de victoires"), p.stats.bestWinStreak],
+    [t("Meilleure série"), `${p.stats.bestDailyStreak} j`],
+    [t("Record Infini"), p.stats.infiniteBest],
   ];
 
   return (
@@ -101,34 +102,34 @@ export default function PlayerPage({ params }: { params: Promise<{ id: string }>
             {p.vip && <VipBadge />}
           </h1>
           {p.flair.title && <TitleText title={p.flair.title} className="block !text-xs" />}
-          <p className="text-xs text-muted">Membre depuis le {new Date(p.createdAt).toLocaleDateString("fr-FR")}</p>
+          <p className="text-xs text-muted">{t("Membre depuis le")} {new Date(p.createdAt).toLocaleDateString(DATE_LOCALE)}</p>
         </div>
 
         {p.relation === null && (
-          <Link href={`/login?next=/players/${p.id}`} className="btn-primary w-full">Se connecter pour l&apos;ajouter</Link>
+          <Link href={`/login?next=/players/${p.id}`} className="btn-primary w-full">{t("Se connecter pour l'ajouter")}</Link>
         )}
-        {p.relation === "self" && <Link href="/profile" className="btn-ghost w-full justify-center">Modifier mon profil</Link>}
+        {p.relation === "self" && <Link href="/profile" className="btn-ghost w-full justify-center">{t("Modifier mon profil")}</Link>}
         {p.relation === "none" && (
-          <button disabled={busy} onClick={() => act(() => api.sendFriendRequest(p.id), "Demande d'ami envoyée.")} className="btn-primary w-full">
-            Ajouter en ami
+          <button disabled={busy} onClick={() => act(() => api.sendFriendRequest(p.id), t("Demande d'ami envoyée."))} className="btn-primary w-full">
+            {t("Ajouter en ami")}
           </button>
         )}
         {p.relation === "request_sent" && (
-          <button disabled={busy} onClick={() => act(() => api.declineFriend(p.id), "Demande annulée.")} className="btn-ghost w-full justify-center">
-            Demande envoyée · Annuler
+          <button disabled={busy} onClick={() => act(() => api.declineFriend(p.id), t("Demande annulée."))} className="btn-ghost w-full justify-center">
+            {t("Demande envoyée · Annuler")}
           </button>
         )}
         {p.relation === "request_received" && (
           <div className="flex gap-2">
-            <button disabled={busy} onClick={() => act(() => api.acceptFriend(p.id), `${p.displayName} fait maintenant partie de tes amis.`)} className="btn-primary flex-1">Accepter</button>
-            <button disabled={busy} onClick={() => act(() => api.declineFriend(p.id), "Demande refusée.")} className="btn-ghost">Refuser</button>
+            <button disabled={busy} onClick={() => act(() => api.acceptFriend(p.id), t("{0} fait maintenant partie de tes amis.", p.displayName))} className="btn-primary flex-1">{t("Accepter")}</button>
+            <button disabled={busy} onClick={() => act(() => api.declineFriend(p.id), t("Demande refusée."))} className="btn-ghost">{t("Refuser")}</button>
           </div>
         )}
         {p.relation === "friends" && (
           <div className="space-y-2">
-            <button disabled={busy} onClick={challenge} className="btn-primary w-full">Défier en duel</button>
-            <Link href={`/friends?chat=${p.id}`} className="btn-ghost w-full justify-center">Envoyer un message</Link>
-            <button disabled={busy} onClick={unfriend} className="text-xs text-muted hover:text-danger">Retirer des amis</button>
+            <button disabled={busy} onClick={challenge} className="btn-primary w-full">{t("Défier en duel")}</button>
+            <Link href={`/friends?chat=${p.id}`} className="btn-ghost w-full justify-center">{t("Envoyer un message")}</Link>
+            <button disabled={busy} onClick={unfriend} className="text-xs text-muted hover:text-danger">{t("Retirer des amis")}</button>
           </div>
         )}
         {notice && <p role="status" className={`text-sm ${notice.ok ? "text-success" : "text-danger"}`}>{notice.text}</p>}
@@ -136,19 +137,19 @@ export default function PlayerPage({ params }: { params: Promise<{ id: string }>
           <div className="flex justify-center gap-4 text-xs">
             <ReportButton target={{ id: p.id, name: p.displayName }} />
             {p.blockedByMe ? (
-              <button disabled={busy} onClick={() => act(() => api.unblock(p.id), `${p.displayName} est débloqué.`)} className="text-muted hover:text-ink">Débloquer</button>
+              <button disabled={busy} onClick={() => act(() => api.unblock(p.id), t("{0} est débloqué.", p.displayName))} className="text-muted hover:text-ink">{t("Débloquer")}</button>
             ) : (
-              <button disabled={busy} onClick={block} className="text-muted hover:text-danger">Bloquer</button>
+              <button disabled={busy} onClick={block} className="text-muted hover:text-danger">{t("Bloquer")}</button>
             )}
           </div>
         )}
 
         <div className="grid grid-cols-3 gap-2 border-t border-line/60 pt-4 text-sm">
-          <div><p className="font-display text-xl font-bold text-success">{p.versus.wins}</p><p className="text-xs text-muted">Victoires</p></div>
-          <div><p className="font-display text-xl font-bold">{p.versus.draws}</p><p className="text-xs text-muted">Égalités</p></div>
-          <div><p className="font-display text-xl font-bold text-danger">{p.versus.losses}</p><p className="text-xs text-muted">Défaites</p></div>
+          <div><p className="font-display text-xl font-bold text-success">{p.versus.wins}</p><p className="text-xs text-muted">{t("Victoires")}</p></div>
+          <div><p className="font-display text-xl font-bold">{p.versus.draws}</p><p className="text-xs text-muted">{t("Égalités")}</p></div>
+          <div><p className="font-display text-xl font-bold text-danger">{p.versus.losses}</p><p className="text-xs text-muted">{t("Défaites")}</p></div>
         </div>
-        <p className="hud-label">Bilan des duels</p>
+        <p className="hud-label">{t("Bilan des duels")}</p>
       </div>
 
       <div className="space-y-6">
@@ -162,7 +163,7 @@ export default function PlayerPage({ params }: { params: Promise<{ id: string }>
         </div>
         {p.collection.length > 0 && (
           <div className="glass space-y-3 p-6">
-            <h2 className="font-display text-lg font-semibold">Titres et badges ({p.collection.length})</h2>
+            <h2 className="font-display text-lg font-semibold">{t("Titres et badges (")}{p.collection.length})</h2>
             <ul className="grid gap-2 sm:grid-cols-2">
               {p.collection.map((c) => (
                 <li key={c.id} className="flex items-start gap-3 rounded-xl border px-3 py-2" style={{ borderColor: `${c.color}55` }}>
@@ -171,7 +172,7 @@ export default function PlayerPage({ params }: { params: Promise<{ id: string }>
                   </span>
                   <span className="min-w-0">
                     <span className="block text-sm font-medium" style={{ color: c.color }}>
-                      {c.name} <span className="text-[11px] font-normal text-muted">· {COSMETIC_TYPE_LABEL[c.type]}</span>
+                      {c.name} <span className="text-[11px] font-normal text-muted">· {t(COSMETIC_TYPE_LABEL[c.type])}</span>
                     </span>
                     <span className="block text-xs text-muted">{c.hint}</span>
                   </span>
@@ -181,7 +182,7 @@ export default function PlayerPage({ params }: { params: Promise<{ id: string }>
           </div>
         )}
         <div className="glass space-y-3 p-6">
-          <h2 className="font-display text-lg font-semibold">Succès obtenus ({p.achievements.length})</h2>
+          <h2 className="font-display text-lg font-semibold">{t("Succès obtenus (")}{p.achievements.length})</h2>
           {p.achievements.length ? (
             <ul className="grid gap-2 sm:grid-cols-2">
               {p.achievements.map((a) => (
@@ -190,14 +191,14 @@ export default function PlayerPage({ params }: { params: Promise<{ id: string }>
                   <div>
                     <p className="font-medium">{a.name}</p>
                     <p className="text-xs text-muted">
-                      {ACHIEVEMENT_CATEGORY_LABEL[a.category as AchievementCategory] ?? a.category} · {new Date(a.unlockedAt).toLocaleDateString("fr-FR")}
+                      {t(ACHIEVEMENT_CATEGORY_LABEL[a.category as AchievementCategory]) ?? a.category} · {new Date(a.unlockedAt).toLocaleDateString(DATE_LOCALE)}
                     </p>
                   </div>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-muted">Aucun succès pour l&apos;instant.</p>
+            <p className="text-sm text-muted">{t("Aucun succès pour l'instant.")}</p>
           )}
         </div>
       </div>

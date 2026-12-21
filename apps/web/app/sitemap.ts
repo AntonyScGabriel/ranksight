@@ -1,7 +1,6 @@
 import type { MetadataRoute } from "next";
 import { GAME_SLUGS } from "@ranksight/shared";
-
-const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/+$/, "");
+import { localeUrls } from "@/lib/seo";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const pages: [string, number][] = [
@@ -12,5 +11,14 @@ export default function sitemap(): MetadataRoute.Sitemap {
   ];
   // Essai sans compte : jouable par les visiteurs venus d'un moteur de recherche
   pages.push(["/essai", 0.8]);
-  return pages.map(([path, priority]) => ({ url: `${site}${path}`, changeFrequency: path.startsWith("/legal") ? "yearly" : "daily", priority }));
+  // Chaque page en français et en anglais (/en), avec les deux versions déclarées l'une à l'autre (hreflang)
+  return pages.flatMap(([path, priority]) => {
+    const { fr, en } = localeUrls(path || "/");
+    const languages = { fr, en, "x-default": fr };
+    const changeFrequency = path.startsWith("/legal") ? ("yearly" as const) : ("daily" as const);
+    return [
+      { url: fr, changeFrequency, priority, alternates: { languages } },
+      { url: en, changeFrequency, priority: Math.max(0.1, Math.round((priority - 0.1) * 10) / 10), alternates: { languages } },
+    ];
+  });
 }

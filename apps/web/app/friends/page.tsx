@@ -12,6 +12,7 @@ import { FlairBadge, TitleText } from "@/components/Flair";
 import { ChatPanel } from "@/components/ChatPanel";
 import { PlayerLink } from "@/components/PlayerLink";
 import { LoginRequired, Skeleton } from "@/components/States";
+import { t as tr } from "@/lib/i18n";
 
 export default function FriendsPage() {
   return (
@@ -48,7 +49,7 @@ function Friends() {
         setConversations(c);
         setRequests(r);
       },
-      () => setNotice("Impossible de charger tes amis pour le moment."),
+      () => setNotice(tr("Impossible de charger tes amis pour le moment.")),
     );
   }, [me]);
 
@@ -71,7 +72,7 @@ function Friends() {
       await load();
       if (query.trim().length >= 2) setResults(await api.searchUsers(query));
     } catch (e) {
-      setNotice(e instanceof ApiError ? e.message : "Action impossible pour le moment.");
+      setNotice(e instanceof ApiError ? e.message : tr("Action impossible pour le moment."));
     }
   };
 
@@ -79,17 +80,17 @@ function Friends() {
   const friendOpen = conversations.find((c) => c.friend.id === openId)?.friend ?? null;
 
   if (loading) return <Skeleton />;
-  if (!me) return <LoginRequired next="/friends" text="Connecte-toi pour retrouver tes amis et discuter avec eux." />;
+  if (!me) return <LoginRequired next="/friends" text={tr("Connecte-toi pour retrouver tes amis et discuter avec eux.")} />;
 
   return (
     <section className="space-y-6">
-      <h1 className="font-display text-3xl font-bold">Amis</h1>
+      <h1 className="font-display text-3xl font-bold">{tr("Amis")}</h1>
       {notice && <p className="glass p-3 text-sm">{notice}</p>}
 
       <div className="grid gap-6 lg:grid-cols-[22rem_1fr]">
         <aside className={`space-y-6 ${friendOpen ? "hidden lg:block" : ""}`}>
           <div className="glass space-y-3 p-4">
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher un joueur" className="input" aria-label="Rechercher un joueur" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Rechercher un joueur")} className="input" aria-label={tr("Rechercher un joueur")} />
             {visibleResults.length > 0 && (
               <ul className="space-y-1">
                 {visibleResults.map((u) => (
@@ -100,17 +101,17 @@ function Friends() {
                 ))}
               </ul>
             )}
-            {searching && visibleResults.length === 0 && <p className="text-sm text-muted">Aucun joueur trouvé.</p>}
+            {searching && visibleResults.length === 0 && <p className="text-sm text-muted">{tr("Aucun joueur trouvé.")}</p>}
           </div>
 
           {requests.received.length > 0 && (
             <div className="glass space-y-2 p-4">
-              <p className="hud-label">Demandes reçues</p>
+              <p className="hud-label">{tr("Demandes reçues")}</p>
               {requests.received.map((u) => (
                 <div key={u.id} className="flex items-center gap-3">
                   <UserLine user={u} />
-                  <button onClick={() => act(() => api.acceptFriend(u.id), `${u.displayName} fait maintenant partie de tes amis.`)} className="rounded-lg bg-violet px-3 py-1.5 text-xs font-semibold text-white">Accepter</button>
-                  <button onClick={() => act(() => api.declineFriend(u.id))} className="rounded-lg px-2 py-1.5 text-xs text-muted hover:text-danger">Refuser</button>
+                  <button onClick={() => act(() => api.acceptFriend(u.id), tr("{0} fait maintenant partie de tes amis.", u.displayName))} className="rounded-lg bg-violet px-3 py-1.5 text-xs font-semibold text-white">{tr("Accepter")}</button>
+                  <button onClick={() => act(() => api.declineFriend(u.id))} className="rounded-lg px-2 py-1.5 text-xs text-muted hover:text-danger">{tr("Refuser")}</button>
                 </div>
               ))}
             </div>
@@ -118,19 +119,19 @@ function Friends() {
 
           {requests.sent.length > 0 && (
             <div className="glass space-y-2 p-4">
-              <p className="hud-label">Demandes envoyées</p>
+              <p className="hud-label">{tr("Demandes envoyées")}</p>
               {requests.sent.map((u) => (
                 <div key={u.id} className="flex items-center gap-3">
                   <UserLine user={u} />
-                  <button onClick={() => act(() => api.declineFriend(u.id))} className="rounded-lg px-2 py-1.5 text-xs text-muted hover:text-danger">Annuler</button>
+                  <button onClick={() => act(() => api.declineFriend(u.id))} className="rounded-lg px-2 py-1.5 text-xs text-muted hover:text-danger">{tr("Annuler")}</button>
                 </div>
               ))}
             </div>
           )}
 
           <div className="glass overflow-hidden">
-            <p className="hud-label p-4 pb-2">Mes amis ({conversations.length})</p>
-            {conversations.length === 0 && <p className="px-4 pb-4 text-sm text-muted">Recherche un joueur par son pseudo pour l&apos;ajouter.</p>}
+            <p className="hud-label p-4 pb-2">{tr("Mes amis (")}{conversations.length})</p>
+            {conversations.length === 0 && <p className="px-4 pb-4 text-sm text-muted">{tr("Recherche un joueur par son pseudo pour l'ajouter.")}</p>}
             <ul>
               {conversations.map((c) => (
                 <li key={c.friend.id}>
@@ -142,7 +143,7 @@ function Friends() {
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5 font-medium">{c.friend.displayName}<FlairBadge flair={c.friend.flair} size={12} /></span>
                       <span className="block truncate text-xs text-muted">
-                        {c.lastMessage ? `${c.lastMessage.senderId === me.id ? "Toi : " : ""}${c.lastMessage.body}` : `Niveau ${c.friend.level}`}
+                        {c.lastMessage ? `${c.lastMessage.senderId === me.id ? tr("Toi : ") : ""}${c.lastMessage.body}` : tr("Niveau {0}", c.friend.level)}
                       </span>
                     </span>
                     {c.unread > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1 text-[11px] font-bold text-white">{c.unread}</span>}
@@ -166,17 +167,17 @@ function Friends() {
               }}
               onRemove={async () => {
                 const ok = await confirm({
-                  title: "Retirer cet ami ?",
-                  message: `${friendOpen.displayName} ne fera plus partie de tes amis et votre conversation ne sera plus accessible.`,
-                  confirmLabel: "Retirer",
+                  title: tr("Retirer cet ami ?"),
+                  message: tr("{0} ne fera plus partie de tes amis et votre conversation ne sera plus accessible.", friendOpen.displayName),
+                  confirmLabel: tr("Retirer"),
                   danger: true,
                 });
                 if (ok === false) return;
-                void act(() => api.removeFriend(friendOpen.id), `${friendOpen.displayName} a été retiré de tes amis.`).then(() => open(null));
+                void act(() => api.removeFriend(friendOpen.id), tr("{0} a été retiré de tes amis.", friendOpen.displayName)).then(() => open(null));
               }}
             />
           ) : (
-            <div className="glass grid h-[28rem] place-items-center p-8 text-center text-muted">Choisis un ami pour discuter.</div>
+            <div className="glass grid h-[28rem] place-items-center p-8 text-center text-muted">{tr("Choisis un ami pour discuter.")}</div>
           )}
         </div>
       </div>
@@ -194,7 +195,7 @@ function UserLine({ user }: { user: UserSummaryDto }) {
           <FlairBadge flair={user.flair} size={12} />
         </span>
         {user.flair.title && <TitleText title={user.flair.title} className="block truncate" />}
-        <span className="block truncate text-xs text-muted">@{user.username} · niveau {user.level}</span>
+        <span className="block truncate text-xs text-muted">@{user.username} {tr("· niveau")} {user.level}</span>
       </span>
     </>
   );
@@ -203,12 +204,12 @@ function UserLine({ user }: { user: UserSummaryDto }) {
 function RelationButton({ user, act }: { user: UserSearchResultDto; act: (fn: () => Promise<unknown>, message?: string) => Promise<void> }) {
   switch (user.relation) {
     case "friends":
-      return <span className="text-xs text-success">Ami</span>;
+      return <span className="text-xs text-success">{tr("Ami")}</span>;
     case "request_sent":
-      return <span className="text-xs text-muted">Demande envoyée</span>;
+      return <span className="text-xs text-muted">{tr("Demande envoyée")}</span>;
     case "request_received":
-      return <button onClick={() => act(() => api.acceptFriend(user.id), `${user.displayName} fait maintenant partie de tes amis.`)} className="rounded-lg bg-violet px-3 py-1.5 text-xs font-semibold text-white">Accepter</button>;
+      return <button onClick={() => act(() => api.acceptFriend(user.id), tr("{0} fait maintenant partie de tes amis.", user.displayName))} className="rounded-lg bg-violet px-3 py-1.5 text-xs font-semibold text-white">{tr("Accepter")}</button>;
     default:
-      return <button onClick={() => act(() => api.sendFriendRequest(user.id), `Demande envoyée à ${user.displayName}.`)} className="rounded-lg border border-violet px-3 py-1.5 text-xs font-semibold text-violet-soft hover:bg-violet hover:text-white">Ajouter</button>;
+      return <button onClick={() => act(() => api.sendFriendRequest(user.id), tr("Demande envoyée à {0}.", user.displayName))} className="rounded-lg border border-violet px-3 py-1.5 text-xs font-semibold text-violet-soft hover:bg-violet hover:text-white">{tr("Ajouter")}</button>;
   }
 }

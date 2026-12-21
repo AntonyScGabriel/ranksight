@@ -8,6 +8,7 @@ import { useSession } from "@/lib/session";
 import { errorMessage } from "@/components/AuthForm";
 import { RecentRoom } from "@/components/RecentRoom";
 import { LoginRequired, Panel, Skeleton } from "@/components/States";
+import { t } from "@/lib/i18n";
 
 /** Historique des salons personnalisés et statistiques de victoires (séparées du classement compétitif). */
 export default function RoomHistoryPage() {
@@ -18,7 +19,7 @@ export default function RoomHistoryPage() {
 
   useEffect(() => {
     if (!me) return;
-    api.roomHistory().then(setData, (e) => setError(errorMessage(e, "L'historique n'a pas pu être chargé.")));
+    api.roomHistory().then(setData, (e) => setError(errorMessage(e, t("L'historique n'a pas pu être chargé."))));
   }, [me]);
 
   const loadMore = async () => {
@@ -35,25 +36,25 @@ export default function RoomHistoryPage() {
   };
 
   if (loading) return <Skeleton />;
-  if (!me) return <LoginRequired next="/rooms/history" text="Connecte-toi pour voir l'historique de tes salons." />;
-  if (error && !data) return <Panel title="Historique indisponible" text={error}><Link href="/rooms" className="btn-ghost mx-auto w-fit">Salons</Link></Panel>;
+  if (!me) return <LoginRequired next="/rooms/history" text={t("Connecte-toi pour voir l'historique de tes salons.")} />;
+  if (error && !data) return <Panel title={t("Historique indisponible")} text={error}><Link href="/rooms" className="btn-ghost mx-auto w-fit">{t("Salons")}</Link></Panel>;
   if (!data) return <Skeleton />;
 
   const rate = (wins: number, played: number) => (played ? `${Math.round((wins / played) * 100)} %` : "—");
   return (
     <section className="space-y-6">
       <header className="space-y-2">
-        <Link href="/rooms" className="text-sm text-muted hover:text-ink">← Salons</Link>
-        <h1 className="font-display text-3xl font-bold">Historique des salons</h1>
-        <p className="text-sm text-muted">Parties personnalisées terminées (hors tournois). Ces résultats ne comptent pas pour le classement compétitif.</p>
+        <Link href="/rooms" className="text-sm text-muted hover:text-ink">{t("← Salons")}</Link>
+        <h1 className="font-display text-3xl font-bold">{t("Historique des salons")}</h1>
+        <p className="text-sm text-muted">{t("Parties personnalisées terminées (hors tournois). Ces résultats ne comptent pas pour le classement compétitif.")}</p>
       </header>
 
       <div className="grid gap-3 sm:grid-cols-4">
         {[
-          ["Parties", data.stats.played],
-          ["Victoires", data.stats.wins],
-          ["Défaites", data.stats.played - data.stats.wins],
-          ["Podiums", data.stats.podiums],
+          [t("Parties"), data.stats.played],
+          [t("Victoires"), data.stats.wins],
+          [t("Défaites"), data.stats.played - data.stats.wins],
+          [t("Podiums"), data.stats.podiums],
         ].map(([label, value]) => (
           <div key={label} className="glass p-4 text-center">
             <p className="hud-label">{label}</p>
@@ -64,12 +65,12 @@ export default function RoomHistoryPage() {
 
       {data.stats.byMode.length > 0 && (
         <div className="glass p-5">
-          <h2 className="hud-label mb-3">Par mode</h2>
+          <h2 className="hud-label mb-3">{t("Par mode")}</h2>
           <ul className="divide-y divide-line/60 text-sm">
             {data.stats.byMode.map((m) => (
               <li key={m.mode} className="flex items-center justify-between py-2">
-                <span>{ROOM_MODE_LABEL[m.mode]}</span>
-                <span className="text-muted">{m.wins} victoire{m.wins > 1 ? "s" : ""} sur {m.played} · {rate(m.wins, m.played)}</span>
+                <span>{t(ROOM_MODE_LABEL[m.mode])}</span>
+                <span className="text-muted">{m.wins} {t("victoire")}{m.wins > 1 ? "s" : ""} {t("sur")} {m.played} · {rate(m.wins, m.played)}</span>
               </li>
             ))}
           </ul>
@@ -79,12 +80,12 @@ export default function RoomHistoryPage() {
       {data.items.length ? (
         <ul className="space-y-2">{data.items.map((r) => <RecentRoom key={r.id} r={r} />)}</ul>
       ) : (
-        <Panel title="Aucune partie terminée" text="Lance « Jouer maintenant » ou rejoins un salon : tes résultats apparaîtront ici.">
-          <Link href="/rooms" className="btn-primary mx-auto w-fit">Trouver une partie</Link>
+        <Panel title={t("Aucune partie terminée")} text={t("Lance « Jouer maintenant » ou rejoins un salon : tes résultats apparaîtront ici.")}>
+          <Link href="/rooms" className="btn-primary mx-auto w-fit">{t("Trouver une partie")}</Link>
         </Panel>
       )}
       {data.nextCursor && (
-        <button disabled={more} onClick={loadMore} className="btn-ghost mx-auto block">{more ? "Chargement…" : "Voir plus"}</button>
+        <button disabled={more} onClick={loadMore} className="btn-ghost mx-auto block">{more ? t("Chargement…") : t("Voir plus")}</button>
       )}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </section>

@@ -8,6 +8,7 @@ import { api, ApiError } from "@/lib/api";
 import { safeNext } from "@/lib/nav";
 import { useSession } from "@/lib/session";
 import { AuthCard, Divider, Field, FormError, OAuthButtons, errorMessage } from "@/components/AuthForm";
+import { t } from "@/lib/i18n";
 
 type Fields = "pseudo" | "email" | "password" | "passwordConfirm" | "acceptTerms";
 
@@ -58,20 +59,20 @@ function Signup() {
     } catch (err) {
       if (err instanceof ApiError && err.code === "PSEUDO_TAKEN") setFieldErrors({ pseudo: err.message });
       else if (err instanceof ApiError && err.code === "EMAIL_TAKEN") setFieldErrors({ email: err.message });
-      else setError(errorMessage(err, "Inscription impossible, réessaie dans un instant."));
+      else setError(errorMessage(err, t("Inscription impossible, réessaie dans un instant.")));
       setPending(false);
     }
   };
 
   return (
-    <AuthCard title="Créer un compte" subtitle="Gratuit. Ton pseudo apparaît dans les classements et le chat.">
+    <AuthCard title={t("Créer un compte")} subtitle={t("Gratuit. Ton pseudo apparaît dans les classements et le chat.")}>
       <OAuthButtons next={next} onError={setError} />
       <Divider />
       <form onSubmit={submit} className="space-y-4" noValidate>
-        <Field label="Pseudo" autoComplete="username" value={form.pseudo} onChange={set("pseudo")} error={fieldErrors.pseudo} hint={PSEUDO_RULE} maxLength={20} />
-        <Field label="Email" type="email" autoComplete="email" value={form.email} onChange={set("email")} error={fieldErrors.email} />
-        <Field label="Mot de passe" type="password" autoComplete="new-password" value={form.password} onChange={set("password")} error={fieldErrors.password} hint="8 caractères minimum, avec au moins une lettre et un chiffre" />
-        <Field label="Confirmation du mot de passe" type="password" autoComplete="new-password" value={form.passwordConfirm} onChange={set("passwordConfirm")} error={fieldErrors.passwordConfirm} />
+        <Field label={t("Pseudo")} autoComplete="username" value={form.pseudo} onChange={set("pseudo")} error={fieldErrors.pseudo} hint={PSEUDO_RULE} maxLength={20} />
+        <Field label={t("Email")} type="email" autoComplete="email" value={form.email} onChange={set("email")} error={fieldErrors.email} />
+        <Field label={t("Mot de passe")} type="password" autoComplete="new-password" value={form.password} onChange={set("password")} error={fieldErrors.password} hint={t("8 caractères minimum, avec au moins une lettre et un chiffre")} />
+        <Field label={t("Confirmation du mot de passe")} type="password" autoComplete="new-password" value={form.passwordConfirm} onChange={set("passwordConfirm")} error={fieldErrors.passwordConfirm} />
         <div className="space-y-1">
           <label className="flex items-start gap-3 text-sm">
             <input
@@ -85,19 +86,19 @@ function Signup() {
               aria-describedby="terms-error"
             />
             <span>
-              J&apos;ai {MIN_AGE} ans ou plus et j&apos;accepte les{" "}
-              <Link href="/legal/cgu" target="_blank" className="text-violet-soft underline">conditions d&apos;utilisation</Link> et la{" "}
-              <Link href="/legal/confidentialite" target="_blank" className="text-violet-soft underline">politique de confidentialité</Link>.
+              {t("J'ai")} {MIN_AGE} {t("ans ou plus et j'accepte les")}{" "}
+              <Link href="/legal/cgu" target="_blank" className="text-violet-soft underline">{t("conditions d'utilisation")}</Link> {t("et la")}{" "}
+              <Link href="/legal/confidentialite" target="_blank" className="text-violet-soft underline">{t("politique de confidentialité")}</Link>.
             </span>
           </label>
           {fieldErrors.acceptTerms && <p id="terms-error" className="text-xs text-danger">{fieldErrors.acceptTerms}</p>}
         </div>
         <FormError message={error} />
-        <button disabled={pending} className="btn-primary w-full">{pending ? "Création…" : "Créer mon compte"}</button>
+        <button disabled={pending} className="btn-primary w-full">{pending ? t("Création…") : t("Créer mon compte")}</button>
       </form>
       <p className="text-center text-sm text-muted">
-        Déjà un compte ?{" "}
-        <Link href={`/login?next=${encodeURIComponent(next)}`} className="font-semibold text-violet-soft hover:underline">Se connecter</Link>
+        {t("Déjà un compte ?")}{" "}
+        <Link href={`/login?next=${encodeURIComponent(next)}`} className="font-semibold text-violet-soft hover:underline">{t("Se connecter")}</Link>
       </p>
     </AuthCard>
   );

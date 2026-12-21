@@ -29,6 +29,8 @@ ARG LEGAL_HOST_CONTACT=""
 ARG LEGAL_MEDIATOR_NAME=""
 ARG LEGAL_MEDIATOR_URL=""
 ARG PROMO_CONSENT_ENABLED="false"
+# Langue du site : fr (racine) ou en (site anglais servi sous /en)
+ARG SITE_LOCALE="fr"
 ARG GOOGLE_SITE_VERIFICATION=""
 ARG BING_SITE_VERIFICATION=""
 ARG SITE_SOCIAL_LINKS=""
@@ -36,12 +38,14 @@ ENV NEXT_OUTPUT=standalone NEXT_TELEMETRY_DISABLED=1 NODE_ENV=production
 RUN npm run build -w @ranksight/shared && npm run build -w @ranksight/web
 
 FROM node:22-alpine
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+ARG SITE_LOCALE="fr"
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 SITE_LOCALE=$SITE_LOCALE
 WORKDIR /app
 COPY --from=build --chown=node:node /repo/apps/web/.next/standalone ./
 COPY --from=build --chown=node:node /repo/apps/web/.next/static ./apps/web/.next/static
 COPY --from=build --chown=node:node /repo/apps/web/public ./apps/web/public
 USER node
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD wget -qO- http://127.0.0.1:3000/ >/dev/null || exit 1
+# Site anglais : ses pages sont sous /en
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD wget -qO- "http://127.0.0.1:3000/$([ "$SITE_LOCALE" = en ] && echo en)" >/dev/null || exit 1
 CMD ["node", "apps/web/server.js"]

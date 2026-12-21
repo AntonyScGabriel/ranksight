@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { NO_CLIP_MESSAGES } from "@ranksight/shared";
+import { t } from "@/lib/i18n";
 
 export function Panel({ title, text, children }: { title: string; text?: string; children?: React.ReactNode }) {
   return (
@@ -12,15 +13,15 @@ export function Panel({ title, text, children }: { title: string; text?: string;
 }
 
 /** `trial` : page d'essai sans compte proposée en plus de la connexion (pages de jeu) */
-export function LoginRequired({ next, text = "Connecte-toi pour jouer et garder ta progression.", trial }: { next: string; text?: string; trial?: string }) {
+export function LoginRequired({ next, text = t("Connecte-toi pour jouer et garder ta progression."), trial }: { next: string; text?: string; trial?: string }) {
   return (
-    <Panel title="Connexion requise" text={text}>
+    <Panel title={t("Connexion requise")} text={text}>
       <div className="flex flex-col gap-2">
-        <Link href={`/login?next=${encodeURIComponent(next)}`} className="btn-primary">Se connecter</Link>
+        <Link href={`/login?next=${encodeURIComponent(next)}`} className="btn-primary">{t("Se connecter")}</Link>
         {trial && (
           <>
-            <Link href="/signup" className="btn-ghost justify-center">Créer un compte gratuit</Link>
-            <Link href={trial} className="text-sm text-muted underline hover:text-ink">ou essayer sans compte (défis d&apos;hier)</Link>
+            <Link href="/signup" className="btn-ghost justify-center">{t("Créer un compte gratuit")}</Link>
+            <Link href={trial} className="text-sm text-muted underline hover:text-ink">{t("ou essayer sans compte (défis d'hier)")}</Link>
           </>
         )}
       </div>
@@ -29,13 +30,13 @@ export function LoginRequired({ next, text = "Connecte-toi pour jouer et garder 
 }
 
 export function NoClip({ action }: { action?: React.ReactNode }) {
-  return <Panel title={NO_CLIP_MESSAGES.title} text={NO_CLIP_MESSAGES.subtitle}>{action}</Panel>;
+  return <Panel title={t(NO_CLIP_MESSAGES.title)} text={t(NO_CLIP_MESSAGES.subtitle)}>{action}</Panel>;
 }
 
 export function ErrorPanel({ retry }: { retry?: () => void }) {
   return (
-    <Panel title="Oups" text="Impossible de charger cette page pour le moment.">
-      {retry && <button onClick={retry} className="btn-ghost mx-auto">Réessayer</button>}
+    <Panel title={t("Oups")} text={t("Impossible de charger cette page pour le moment.")}>
+      {retry && <button onClick={retry} className="btn-ghost mx-auto">{t("Réessayer")}</button>}
     </Panel>
   );
 }

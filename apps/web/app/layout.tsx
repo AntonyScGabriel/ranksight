@@ -17,6 +17,8 @@ import "@fontsource/inter-tight/500.css";
 import "@fontsource/inter-tight/600.css";
 import "@fontsource/jetbrains-mono/500.css";
 import "./globals.css";
+import { LOCALE, OG_LOCALE, t } from "@/lib/i18n";
+import { LanguageSuggest } from "@/components/LanguageSuggest";
 
 /**
  * Pas d'adresse canonique ici : elle serait héritée par toutes les pages et leur ferait désigner l'accueil comme page
@@ -24,15 +26,15 @@ import "./globals.css";
  */
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
-  title: { default: `${BRAND} — Devine le rang des joueurs (LoL, Valorant, Rocket League, CS2)`, template: `%s · ${BRAND}` },
+  title: { default: t("{0} — Devine le rang des joueurs (LoL, Valorant, Rocket League, CS2)", BRAND), template: t("%s · {0}", BRAND) },
   applicationName: BRAND,
   keywords: [
-    BRAND, "rank guess", "guess the rank", "devine le rang", "deviner le rang", "guess the elo", "quiz gaming", "jeu de quiz", "rankdle",
-    "League of Legends", "Valorant", "Rocket League", "Counter-Strike 2",
+    BRAND, t("rank guess"), t("guess the rank"), t("devine le rang"), t("deviner le rang"), t("guess the elo"), t("quiz gaming"), t("jeu de quiz"), "rankdle",
+    t("League of Legends"), t("Valorant"), t("Rocket League"), t("Counter-Strike 2"),
   ],
   description: SITE_DESCRIPTION,
   // Aperçu des liens partagés (Discord, X, WhatsApp…) : image app/opengraph-image.png
-  openGraph: { type: "website", siteName: BRAND, locale: "fr_FR", title: `${BRAND} — Devine le rang`, description: SITE_DESCRIPTION },
+  openGraph: { type: "website", siteName: BRAND, locale: OG_LOCALE, alternateLocale: LOCALE === "en" ? ["fr_FR"] : ["en_US"], title: t("{0} — Devine le rang", BRAND), description: SITE_DESCRIPTION },
   twitter: { card: "summary_large_image" },
   // Propriété du site dans Google Search Console et Bing Webmaster Tools (codes facultatifs, fournis à la construction)
   verification: {
@@ -45,12 +47,13 @@ export const viewport: Viewport = { themeColor: "#07060b" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr">
+    <html lang={LOCALE}>
       <body className="min-h-dvh">
         <SessionProvider>
           <ConfirmProvider>
             <ChatProvider>
               <Header />
+              <LanguageSuggest />
               <AnnouncementBar />
               <AccountGates />
               <main className="mx-auto max-w-6xl px-4 pb-10 pt-8">{children}</main>

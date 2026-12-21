@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { t } from "@/lib/i18n";
 
 export interface ConfirmOptions {
   title: string;
@@ -62,12 +63,12 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
             {options.message && <div className="text-sm text-muted">{options.message}</div>}
             {options.requireText && (
               <label className="block space-y-1.5 text-sm">
-                <span>Tape <strong className="text-ink">{options.requireText}</strong> pour confirmer</span>
+                <span>{t("Tape")} <strong className="text-ink">{options.requireText}</strong> {t("pour confirmer")}</span>
                 <input ref={input} value={text} onChange={(e) => setText(e.target.value)} className="input" autoComplete="off" />
               </label>
             )}
             <div className="flex justify-end gap-3 pt-2">
-              <button onClick={() => close(false)} className="btn-ghost">{options.cancelLabel ?? "Annuler"}</button>
+              <button onClick={() => close(false)} className="btn-ghost">{options.cancelLabel ?? t("Annuler")}</button>
               <button
                 ref={confirmButton}
                 disabled={blocked}
@@ -78,7 +79,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                     : "btn-primary !py-2.5"
                 }
               >
-                {options.confirmLabel ?? "Confirmer"}
+                {options.confirmLabel ?? t("Confirmer")}
               </button>
             </div>
           </div>

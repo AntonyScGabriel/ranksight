@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CosmeticRefDto, FlairDto } from "./rewards.js";
-import { CLIP_LINK_MAX_START_SEC, ClipVideoKind, parseClipLink } from "./clip-links.js";
+import { CLIP_LINK_MAX_START_SEC, ClipLinkProvider, ClipVideoKind, parseClipLink } from "./clip-links.js";
 
 /** Contrats d'API partagés (validation côté client et serveur, typage des réponses). */
 
@@ -103,7 +103,7 @@ export const GuessResultDto = z.object({
   /** Joueur filmé, révélé seulement après la réponse (avant, il permettrait de chercher son rang) */
   clipPlayer: z.object({ inGamePseudo: z.string(), platform: z.string().nullable(), region: z.string().nullable() }).nullable(),
   /** Vidéo YouTube / Medal ajoutée par l'équipe : auteur de la vidéo d'origine, crédité après la réponse */
-  clipCredit: z.object({ name: z.string(), url: z.string(), provider: z.enum(["YOUTUBE", "MEDAL"]) }).nullable().optional(),
+  clipCredit: z.object({ name: z.string(), url: z.string(), provider: ClipLinkProvider }).nullable().optional(),
   unlockedAchievements: z.array(z.object({ code: z.string(), name: z.string(), iconUrl: z.string().nullable() })),
   /** Titres, badges ou cadres débloqués par cette réponse (palier de niveau, succès) */
   unlockedRewards: z.array(CosmeticRefDto),
@@ -446,8 +446,8 @@ export const SubmitClipInput = z.object({
   promoConsent: z.boolean().optional(),
   /** Code du lien d'invitation reçu après une demande d'accord de RankSight (clip repéré sur Twitch ou Reddit) */
   invitation: z.string().regex(/^[A-Za-z0-9_-]{32}$/, "Invitation invalide.").optional(),
-}).refine((c) => !!c.storageKey !== !!c.link, { message: "Envoie un fichier vidéo ou un lien YouTube / Medal.", path: ["link"] })
-  .refine((c) => !c.link || parseClipLink(c.link), { message: "Seuls les liens YouTube et Medal sont acceptés.", path: ["link"] });
+}).refine((c) => !!c.storageKey !== !!c.link, { message: "Envoie un fichier vidéo ou un lien YouTube, Medal ou TikTok.", path: ["link"] })
+  .refine((c) => !c.link || parseClipLink(c.link), { message: "Seuls les liens YouTube, Medal et TikTok sont acceptés.", path: ["link"] });
 export type SubmitClipInput = z.infer<typeof SubmitClipInput>;
 
 /** Statut vu par le joueur : les états internes (traitement, archivage) n'apparaissent pas. */

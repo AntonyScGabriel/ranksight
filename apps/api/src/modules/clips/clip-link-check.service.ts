@@ -44,6 +44,8 @@ export class ClipLinkCheckService {
   /** État de la vidéo et, si elle est en ligne, son titre et son auteur (crédit d'un clip ajouté par l'équipe) */
   async inspect(provider: ClipLinkProvider, videoId: string): Promise<LinkInfo> {
     const none = { title: null, authorName: null, authorUrl: null };
+    // TikTok répond de la même façon qu'une vidéo existe ou non (page et oEmbed) : état inconnu, jamais « supprimée »
+    if (provider === "TIKTOK") return { state: "UNKNOWN", ...none };
     try {
       if (provider === "YOUTUBE") {
         const q = new URLSearchParams({ url: clipLinkPageUrl("YOUTUBE", videoId), format: "json" });
@@ -97,7 +99,8 @@ export class ClipLinkCheckService {
         where: {
           deletedAt: null,
           status: { in: ["APPROVED", "PENDING_REVIEW"] },
-          linkProvider: provider ?? { not: null },
+          // TikTok ne permet pas de vérifier une vidéo (voir inspect) : seulement YouTube et Medal
+          linkProvider: provider ?? { in: ["YOUTUBE", "MEDAL"] },
           linkVideoId: { not: null },
           ...(force ? {} : { OR: [{ linkCheckedAt: null }, { linkCheckedAt: { lt: new Date(Date.now() - RECHECK_MS) } }] }),
         },

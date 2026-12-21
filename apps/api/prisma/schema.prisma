@@ -346,6 +346,7 @@ enum TriageDecision {
 enum ClipLinkProvider {
   YOUTUBE
   MEDAL
+  TIKTOK
 }
 
 enum ClipSource {

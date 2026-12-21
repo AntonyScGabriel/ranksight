@@ -4,6 +4,7 @@ import { useVideoPlayer, VideoView, type VideoPlayer } from "expo-video";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import {
+  CLIP_LINK_PROVIDER_LABEL,
   PLATFORM_LABEL, REGION_LABEL, scoreTable, type GuessResultDto, type Platform, type PlayableClipDto, type Region,
 } from "@ranksight/shared";
 import { api, ApiError, media } from "@/lib/api";
@@ -156,7 +157,7 @@ export function Round({
           {result.clipCredit && (
             <Text style={{ color: colors.muted }} onPress={() => void Linking.openURL(result.clipCredit!.url)}>
               Vidéo de <Text style={{ color: colors.ink, fontWeight: "700", textDecorationLine: "underline" }}>{result.clipCredit.name}</Text>
-              {` sur ${result.clipCredit.provider === "YOUTUBE" ? "YouTube" : "Medal"} ↗`}
+              {` sur ${CLIP_LINK_PROVIDER_LABEL[result.clipCredit.provider]} ↗`}
             </Text>
           )}
           {result.winStreak > 1 && <Text style={{ color: colors.success }}>{result.winStreak} victoires d&apos;affilée</Text>}

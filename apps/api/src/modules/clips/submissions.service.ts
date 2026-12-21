@@ -50,7 +50,7 @@ export class SubmissionsService {
     }
     // Lien YouTube / Medal : rien à recevoir ni à compresser, la vidéo reste chez le fournisseur
     const link = input.link ? parseClipLink(input.link) : null;
-    if (input.link && !link) throw new BadRequestException("Seuls les liens YouTube et Medal sont acceptés.");
+    if (input.link && !link) throw new BadRequestException("Seuls les liens YouTube, Medal et TikTok sont acceptés.");
     const startSec = link?.provider === "YOUTUBE" ? (input.startSec ?? link.startSec ?? 0) : 0;
     const storageKey = link ? clipLinkKey(link.provider, link.videoId, startSec) : input.storageKey!;
     if (!link && !(await this.storage.exists(storageKey))) {

@@ -23,7 +23,7 @@ const csp = [
   `connect-src 'self' ${apiHost} ${apiHost.replace(/^http/, "ws")}${storageOrigin ? ` ${storageOrigin}` : ""}`,
   `form-action 'self' ${apiHost}`,
   // Seule exception : lecteurs intégrés YouTube / Medal des clips proposés par un lien (à modérer)
-  "frame-src https://www.youtube-nocookie.com https://medal.tv",
+  "frame-src https://www.youtube-nocookie.com https://medal.tv https://www.tiktok.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "object-src 'none'",

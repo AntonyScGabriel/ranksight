@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { RankEmblem } from "./RankEmblem";
 import { BadgeChip, FrameSwatch } from "./Flair";
-import { PLATFORM_LABEL, REGION_LABEL, type GuessResultDto, type Platform, type RankDto, type Region } from "@ranksight/shared";
+import { CLIP_LINK_PROVIDER_LABEL, PLATFORM_LABEL, REGION_LABEL, type GuessResultDto, type Platform, type RankDto, type Region } from "@ranksight/shared";
 import { t, BASE_PATH } from "@/lib/i18n";
 
 const VERDICT: Record<number, [string, string]> = {
@@ -58,7 +58,7 @@ export function ResultCard({
         <p className="text-sm text-muted">
           {t("Vidéo de")}{" "}
           <a href={result.clipCredit.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-ink underline">{result.clipCredit.name}</a>
-          {" "}{t("sur")} {result.clipCredit.provider === "YOUTUBE" ? t("YouTube") : t("Medal")} ↗
+          {" "}{t("sur")} {CLIP_LINK_PROVIDER_LABEL[result.clipCredit.provider]} ↗
         </p>
       )}
 

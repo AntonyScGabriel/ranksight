@@ -39,7 +39,7 @@ export const CreateLinkClipBody = z.object({
 });
 
 /** Filtre « Source » de la liste des clips : fichier, YouTube, Medal, ou clips à lien dont la vidéo n'est plus en ligne */
-export const ClipKindFilter = z.enum(["FILE", "YOUTUBE", "MEDAL", "UNAVAILABLE"]).optional();
+export const ClipKindFilter = z.enum(["FILE", "YOUTUBE", "MEDAL", "TIKTOK", "UNAVAILABLE"]).optional();
 
 /** Vérification ou suppression des clips à lien, d'un seul fournisseur ou des deux */
 export const LinkProviderBody = z.object({ provider: ClipLinkProvider.optional() }).strict().optional();

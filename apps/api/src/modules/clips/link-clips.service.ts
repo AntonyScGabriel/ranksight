@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
-import { asksForRank, clipLinkKey, clipLinkPageUrl, rankHints, type ClipLinkProvider } from "@ranksight/shared";
+import { CLIP_LINK_PROVIDER_LABEL, asksForRank, clipLinkHasStart, clipLinkKey, clipLinkPageUrl, rankHints, type ClipLinkProvider } from "@ranksight/shared";
 import { AuditService } from "../../common/audit/audit.module.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { ClipLinkCheckService } from "./clip-link-check.service.js";
@@ -40,7 +40,7 @@ export class LinkClipsService {
   async create(actorId: string, b: LinkClipInput) {
     const rank = await this.prisma.rank.findUnique({ where: { id: b.rankId }, include: { game: { include: { ranks: { select: { tier: true, name: true } } } } } });
     if (!rank || rank.gameId !== b.gameId || !rank.game.isActive) throw new BadRequestException("Le rang n'appartient pas à ce jeu.");
-    const startSec = b.provider === "YOUTUBE" ? Math.max(0, Math.floor(b.startSec)) : 0;
+    const startSec = clipLinkHasStart(b.provider) ? Math.max(0, Math.floor(b.startSec)) : 0;
     const storageKey = clipLinkKey(b.provider, b.videoId, startSec);
     if (await this.prisma.clip.findUnique({ where: { storageKey }, select: { id: true } })) {
       throw new ConflictException("Ce passage de cette vidéo est déjà dans RankGuess.");
@@ -71,14 +71,14 @@ export class LinkClipsService {
         storageKey,
         linkProvider: b.provider,
         linkVideoId: b.videoId,
-        linkStartSec: b.provider === "YOUTUBE" ? startSec : null,
+        linkStartSec: clipLinkHasStart(b.provider) ? startSec : null,
         linkCheckedAt: info.state === "OK" ? now : null,
         processedAt: now,
         durationSec: b.durationSec,
         difficulty: b.difficulty,
         inGamePseudo: b.inGamePseudo ?? null,
         proofUrl: b.proofUrl ?? pageUrl,
-        creditName: (b.creditName ?? info.authorName ?? (b.provider === "YOUTUBE" ? "YouTube" : "Medal")).slice(0, 100),
+        creditName: (b.creditName ?? info.authorName ?? CLIP_LINK_PROVIDER_LABEL[b.provider]).slice(0, 100),
         creditUrl: (b.creditUrl ?? info.authorUrl ?? pageUrl).slice(0, 300),
         // Aucun accord de l'auteur : vidéo publique lue par le lecteur intégré du fournisseur
         creatorConsent: false,

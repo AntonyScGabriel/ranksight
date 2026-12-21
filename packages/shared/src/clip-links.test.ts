@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clipEmbedUrl, clipLinkKey, formatClipClock, parseClipClock, parseClipLink } from "./clip-links.js";
+import { clipEmbedUrl, clipLinkHasStart, clipLinkKey, formatClipClock, parseClipClock, parseClipLink } from "./clip-links.js";
 
 test("liens YouTube : toutes les formes courantes, début lu dans t= ou start=", () => {
   const id = "dQw4w9WgXcQ";
@@ -46,4 +46,20 @@ test("lecteur intégré : passage YouTube borné, Medal sans appel à l'action",
   assert.equal(medal.pathname, "/games/clips/clip/abc123XYZ", "lecteur intégrable (pas /clip/, redirigé vers l'accueil)");
   assert.equal(medal.searchParams.get("cta"), "0");
   assert.equal(clipLinkKey("YOUTUBE", "dQw4w9WgXcQ", 42.7), "link/youtube/dQw4w9WgXcQ/42");
+});
+
+test("liens TikTok : adresse complète (compte lu dans l'adresse), lecteur intégré ; liens courts refusés", () => {
+  const id = "7412345678901234567";
+  assert.deepEqual(parseClipLink(`https://www.tiktok.com/@petit.joueur/video/${id}?is_from_webapp=1`), { provider: "TIKTOK", videoId: id, startSec: null, author: "petit.joueur" });
+  assert.deepEqual(parseClipLink(`https://m.tiktok.com/v/${id}.html`), { provider: "TIKTOK", videoId: id, startSec: null });
+  assert.deepEqual(parseClipLink(`https://www.tiktok.com/embed/v2/${id}`), { provider: "TIKTOK", videoId: id, startSec: null });
+  assert.deepEqual(parseClipLink(`https://www.tiktok.com/player/v1/${id}`), { provider: "TIKTOK", videoId: id, startSec: null });
+  assert.equal(parseClipLink("https://vm.tiktok.com/ZMabcdef/"), null);
+  assert.equal(parseClipLink("https://www.tiktok.com/@joueur/video/123"), null);
+  const url = clipEmbedUrl("TIKTOK", id, 30, 20);
+  assert.ok(url.startsWith(`https://www.tiktok.com/player/v1/${id}?`));
+  assert.match(url, /description=0/);
+  assert.match(url, /music_info=0/);
+  assert.equal(clipLinkHasStart("TIKTOK"), false);
+  assert.equal(clipLinkKey("TIKTOK", id, 0), `link/tiktok/${id}/0`);
 });

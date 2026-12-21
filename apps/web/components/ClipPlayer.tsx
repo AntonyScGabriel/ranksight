@@ -31,6 +31,7 @@ export function ClipPlayer({
  * visible (le lecteur d'un autre site ne dit pas où en est la lecture). Medal : des zones transparentes recouvrent le
  * titre et le logo, qui mènent sinon à la page d'origine de la vidéo (description, commentaires…). YouTube : rien ne
  * recouvre son lecteur, ses règles l'interdisent (le site utilise aussi l'API YouTube pour la recherche de clips).
+ * TikTok : lecteur officiel sans légende, au format vertical.
  */
 export function EmbedPlayer({ src, kind, durationSec, onWatched }: { src: string; kind: ClipVideoKind; durationSec: number; onWatched?: (ms: number) => void }) {
   const watched = useRef(0);
@@ -50,7 +51,13 @@ export function EmbedPlayer({ src, kind, durationSec, onWatched }: { src: string
 
   return (
     <div className="glass relative overflow-hidden">
-      <iframe src={src} title={t("Clip")} allow="autoplay; encrypted-media; fullscreen" referrerPolicy="strict-origin-when-cross-origin" className="aspect-video w-full bg-black" />
+      {kind === "TIKTOK" ? (
+        <div className="flex justify-center bg-black">
+          <iframe src={src} title={t("Clip")} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" className="aspect-[9/16] h-[min(75vh,720px)] max-w-full bg-black" />
+        </div>
+      ) : (
+        <iframe src={src} title={t("Clip")} allow="autoplay; encrypted-media; fullscreen" referrerPolicy="strict-origin-when-cross-origin" className="aspect-video w-full bg-black" />
+      )}
       {kind === "MEDAL" && (
         <>
           <div aria-hidden className="absolute inset-x-0 top-0 h-14" onContextMenu={(e) => e.preventDefault()} />

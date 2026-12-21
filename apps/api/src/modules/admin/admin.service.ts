@@ -22,7 +22,7 @@ import type { ClipLinkProvider, ClipStatus, Prisma, ReportStatus } from "../../g
 import type {
   AchievementBody, ClipKindFilter, CreateClipBody, CreateLinkClipBody, ResolveReportBody, ReviewClipBody, ScheduleDailyBody, UpdateUserBody,
 } from "./admin.dto.js";
-import { DAILY_PER_GAME, ROOM_DEFAULT_ROUNDS, ROOM_MODES, modeSettings, parseClipLink, pseudoKey, roomClipsNeeded } from "@ranksight/shared";
+import { DAILY_PER_GAME, ROOM_DEFAULT_ROUNDS, ROOM_MODES, modeSettings, parseClipLink, pseudoKey, roomClipsNeeded, tiktokProfileUrl } from "@ranksight/shared";
 
 type ClipKind = NonNullable<z.infer<typeof ClipKindFilter>>;
 /** Filtre « Source » : fichier envoyé, lien YouTube, lien Medal, vidéo d'un lien plus en ligne */
@@ -30,6 +30,7 @@ const KIND_WHERE: Record<ClipKind, Prisma.ClipWhereInput> = {
   FILE: { linkProvider: null },
   YOUTUBE: { linkProvider: "YOUTUBE" },
   MEDAL: { linkProvider: "MEDAL" },
+  TIKTOK: { linkProvider: "TIKTOK" },
   UNAVAILABLE: { linkProvider: { not: null }, linkUnavailableAt: { not: null } },
 };
 
@@ -133,10 +134,13 @@ export class AdminService {
   /** Clip publié directement à partir d'un lien YouTube ou Medal public */
   async createLinkClip(actorId: string, b: z.infer<typeof CreateLinkClipBody>) {
     const link = parseClipLink(b.link);
-    if (!link) throw new BadRequestException("Seuls les liens YouTube et Medal sont acceptés.");
+    if (!link) throw new BadRequestException("Seuls les liens YouTube, Medal et TikTok sont acceptés.");
     return this.linkClips.create(actorId, {
       gameId: b.gameId, rankId: b.rankId, provider: link.provider, videoId: link.videoId, startSec: b.startSec ?? link.startSec ?? 0,
-      durationSec: b.durationSec, difficulty: b.difficulty, inGamePseudo: b.inGamePseudo, proofUrl: b.proofUrl, creditName: b.creditName, creditUrl: b.creditUrl,
+      durationSec: b.durationSec, difficulty: b.difficulty, inGamePseudo: b.inGamePseudo, proofUrl: b.proofUrl,
+      // TikTok : le compte se lit dans l'adresse (@pseudo), le site ne donne ni titre ni auteur
+      creditName: b.creditName ?? (link.author ? `@${link.author}` : undefined),
+      creditUrl: b.creditUrl ?? (link.author ? tiktokProfileUrl(link.author) : undefined),
     });
   }
 

@@ -124,7 +124,7 @@ export default function SubmitPage() {
   };
 
   const submitLink = async (pseudo: string) => {
-    if (!parsedLink || !game) return setError(t("Seuls les liens YouTube et Medal sont acceptés."));
+    if (!parsedLink || !game) return setError(t("Seuls les liens YouTube, Medal et TikTok sont acceptés."));
     setSending(true);
     try {
       await api.submitClip({
@@ -193,7 +193,7 @@ export default function SubmitPage() {
           {(["FILE", "LINK"] as const).map((s) => (
             <button key={s} type="button" role="radio" aria-checked={source === s} onClick={() => { setSource(s); setError(null); }}
               className={`rounded-xl border px-3 py-2 text-sm font-semibold transition ${source === s ? "border-violet bg-violet/15" : "border-line bg-surface hover:border-violet/60"}`}>
-              {s === "FILE" ? t("Fichier vidéo") : t("Lien YouTube ou Medal")}
+              {s === "FILE" ? t("Fichier vidéo") : t("Lien YouTube, Medal ou TikTok")}
             </button>
           ))}
         </div>
@@ -206,10 +206,10 @@ export default function SubmitPage() {
             <Field label={t("Lien de la vidéo")}>
               <input type="url" value={link} onChange={(e) => { setLink(e.target.value); setError(null); }} required placeholder="https://www.youtube.com/watch?v=… ou https://medal.tv/clip/…" className={`input ${link.trim() && !parsedLink ? "border-danger" : ""}`} />
               {link.trim() && !parsedLink ? (
-                <span className="block text-xs text-danger">{t("Seuls les liens YouTube et Medal sont acceptés.")}</span>
+                <span className="block text-xs text-danger">{t("Seuls les liens YouTube, Medal et TikTok sont acceptés.")}</span>
               ) : (
                 <span className="block text-xs text-muted">
-                  {t("La vidéo n'est pas copiée : elle est lue depuis")} {parsedLink ? t(CLIP_LINK_PROVIDER_LABEL[parsedLink.provider]) : t("YouTube ou Medal")}.
+                  {t("La vidéo n'est pas copiée : elle est lue depuis")} {parsedLink ? t(CLIP_LINK_PROVIDER_LABEL[parsedLink.provider]) : t("YouTube, Medal ou TikTok")}.
                 </span>
               )}
             </Field>

@@ -13,7 +13,7 @@ type ClipRow = {
   game: { slug: string; name: string }; rank: { name: string }; uploader: { displayName: string; username: string };
   inGamePseudo: string | null; platform: string | null; region: string | null;
   /** Clip à lien : fournisseur, dernière vérification et date à laquelle la vidéo a été trouvée hors ligne */
-  linkProvider: "YOUTUBE" | "MEDAL" | null; linkCheckedAt: string | null; linkUnavailableAt: string | null;
+  linkProvider: "YOUTUBE" | "MEDAL" | "TIKTOK" | null; linkCheckedAt: string | null; linkUnavailableAt: string | null;
   /** Vidéo importée par l'équipe : auteur crédité */
   creditName: string | null; creditUrl: string | null;
   /** Avis d'un trieur de clips, à confirmer */
@@ -37,7 +37,7 @@ const DAILY_TABS: [Status, string, string][] = [
 ];
 /** Filtre « Source » : fichier envoyé, lien YouTube, lien Medal, vidéo d'un lien qui n'est plus en ligne */
 type Kind = "" | ClipVideoKind | "UNAVAILABLE";
-const KINDS: [Exclude<Kind, "">, string][] = [["FILE", CLIP_VIDEO_KIND_LABEL.FILE], ["YOUTUBE", CLIP_VIDEO_KIND_LABEL.YOUTUBE], ["MEDAL", CLIP_VIDEO_KIND_LABEL.MEDAL], ["UNAVAILABLE", "Indisponibles"]];
+const KINDS: [Exclude<Kind, "">, string][] = [["FILE", CLIP_VIDEO_KIND_LABEL.FILE], ["YOUTUBE", CLIP_VIDEO_KIND_LABEL.YOUTUBE], ["MEDAL", CLIP_VIDEO_KIND_LABEL.MEDAL], ["TIKTOK", CLIP_VIDEO_KIND_LABEL.TIKTOK], ["UNAVAILABLE", "Indisponibles"]];
 type LinkReport = { checked: number; available: number; unavailable: number; newlyUnavailable: number; unknown: number };
 const fmtDate = (d: string) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const fmtDay = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });

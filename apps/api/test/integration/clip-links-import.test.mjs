@@ -136,7 +136,7 @@ test("ajout direct refusé : vidéo supprimée, titre qui donne le rang, autre s
   // Par l'API : un lien d'un autre site est refusé avant tout appel au fournisseur ; les joueurs n'ont pas accès
   const r = await moderator.s.post("/admin/clips/link", { gameId: lol.id, rankId: lol.rank_id, link: "https://vimeo.com/123456", durationSec: 20 });
   assert.equal(r.status, 400);
-  assert.match(r.body.message, /YouTube et Medal/);
+  assert.match(r.body.message, /YouTube, Medal et TikTok/);
   const player = await newUser("lp");
   assert.equal((await player.s.post("/admin/clips/link", { gameId: lol.id, rankId: lol.rank_id, link: `https://youtu.be/${yt("p")}`, durationSec: 20 })).status, 403);
 });
@@ -151,6 +151,32 @@ test("ajout direct d'un lien Medal : clip entier, auteur Medal crédité", async
   assert.equal(row.link_start_sec, null);
   assert.equal(row.credit_name, "medaljoueur");
   assert.equal(row.credit_url, "https://medal.tv/u/medaljoueur");
+});
+
+test("ajout direct d'un lien TikTok : clip entier, compte TikTok crédité, jamais marqué indisponible par la vérification", async () => {
+  let called = 0;
+  services.links.fetch = async () => { called++; return new Response("", { status: 200 }); };
+  const id = `74${String(Date.now()).slice(-9)}${String(Math.floor(Math.random() * 1e6)).padStart(6, "0")}`;
+  const clip = await services.admin.createLinkClip(admin.id, {
+    gameId: lol.id, rankId: lol.rank_id, link: `https://www.tiktok.com/@petit.joueur/video/${id}`, durationSec: 18, difficulty: 3,
+  });
+  const [row] = await sql("SELECT link_provider, link_video_id, link_start_sec, credit_name, credit_url, link_checked_at, status FROM clips WHERE id = $1", [clip.id]);
+  assert.equal(row.link_provider, "TIKTOK");
+  assert.equal(row.link_video_id, id);
+  assert.equal(row.link_start_sec, null);
+  assert.equal(row.status, "APPROVED");
+  assert.equal(row.credit_name, "@petit.joueur");
+  assert.equal(row.credit_url, "https://www.tiktok.com/@petit.joueur");
+  assert.equal(called, 0, "TikTok n'est jamais interrogé (impossible de savoir si la vidéo existe)");
+  await services.links.checkAll(true);
+  const [after] = await sql("SELECT link_unavailable_at FROM clips WHERE id = $1", [clip.id]);
+  assert.equal(after.link_unavailable_at, null);
+  const listed = await admin.s.get(`/admin/clips?status=APPROVED&kind=TIKTOK`);
+  assert.equal(listed.status, 200);
+  assert.ok(listed.body.items.some((c) => c.id === clip.id));
+  assert.equal(typeof listed.body.kinds.TIKTOK, "number");
+  // Lien court : refusé (identifiant inconnu)
+  await assert.rejects(services.admin.createLinkClip(admin.id, { gameId: lol.id, rankId: lol.rank_id, link: "https://vm.tiktok.com/ZMabcdef/", durationSec: 18, difficulty: 3 }), /TikTok/);
 });
 
 test("vérification des liens : vidéo supprimée signalée et plus tirée, filtres Source et Indisponibles, retour en ligne", async () => {

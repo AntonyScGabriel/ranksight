@@ -665,10 +665,19 @@ photo est supprimée à chaque changement. Il faut avoir confirmé son adresse e
 (`/v1/avatars/<fichier>.webp`) : le site, l'administration et l'application la complètent avec l'adresse de l'API qu'ils
 utilisent, ce qui permet de voir les photos depuis un téléphone. Une photo introuvable laisse place à l'initiale du pseudo.
 
-## Clips à lien (YouTube, Medal) et recherche de clips
+## Clips à lien (YouTube, Medal, TikTok) et recherche de clips
 
-- **Clips à lien** : la vidéo reste chez YouTube ou Medal et se lit avec leur lecteur intégré (passage choisi pour
-  YouTube) ; rien n'est téléchargé. Joués dans les parties avec `LINK_CLIPS_IN_GAMES=true`.
+- **Clips à lien** : la vidéo reste chez YouTube, Medal ou TikTok et se lit avec leur lecteur intégré (passage choisi
+  pour YouTube, clip entier pour Medal et TikTok) ; rien n'est téléchargé. Joués dans les parties avec
+  `LINK_CLIPS_IN_GAMES=true` (les versions 0.3.0 et plus de l'application lisent aussi TikTok).
+- **TikTok** : lecteur officiel (`tiktok.com/player/v1`) sans la légende de la vidéo ni la musique, donc une vidéo dont la
+  légende donne le rang convient (rang à saisir par l'équipe, à vérifier). Adresse complète obligatoire
+  (`tiktok.com/@compte/video/…`, pas les liens courts `vm.tiktok.com`) : le compte est lu dans l'adresse et crédité.
+  TikTok ne permet pas de savoir côté serveur si une vidéo existe encore : ces clips ne sont pas vérifiés chaque nuit
+  (un joueur peut signaler un clip illisible).
+- **Plusieurs liens d'un coup** (administration → « Ajouter un clip » → « Plusieurs liens ») : liens collés un par ligne,
+  rang, durée (et début pour YouTube) choisis pour chacun, puis publication de tous ; chaque clip passe les mêmes
+  vérifications qu'un ajout par lien.
 - **Ajout direct par l'équipe** (administration → « Ajouter un clip » → « Lien YouTube ou Medal ») : vidéo publique, rang
   vérifié par l'équipe, publiée aussitôt. L'auteur de la vidéo est crédité aux joueurs après leur réponse (lu chez
   YouTube ou Medal si non indiqué). Refusé si la vidéo n'est plus en ligne ou si son titre (affiché par le lecteur) donne le

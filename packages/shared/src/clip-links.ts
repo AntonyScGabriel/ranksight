@@ -1,24 +1,31 @@
 import { z } from "zod";
 
 /**
- * Clips proposés par un lien YouTube ou Medal : la vidéo reste chez YouTube ou Medal (rien n'est téléchargé ni stocké),
- * elle est lue avec leur lecteur intégré. Pour YouTube, seul le passage choisi (début, durée) est joué.
+ * Clips proposés par un lien YouTube, Medal ou TikTok : la vidéo reste chez eux (rien n'est téléchargé ni stocké), elle
+ * est lue avec leur lecteur intégré. Pour YouTube, seul le passage choisi (début, durée) est joué ; Medal et TikTok jouent
+ * le clip entier. Le lecteur TikTok n'affiche pas la légende de la vidéo (souvent, elle donne le rang).
  */
-export const ClipLinkProvider = z.enum(["YOUTUBE", "MEDAL"]);
+export const ClipLinkProvider = z.enum(["YOUTUBE", "MEDAL", "TIKTOK"]);
 export type ClipLinkProvider = z.infer<typeof ClipLinkProvider>;
-export const CLIP_LINK_PROVIDER_LABEL: Record<ClipLinkProvider, string> = { YOUTUBE: "YouTube", MEDAL: "Medal" };
+export const CLIP_LINK_PROVIDER_LABEL: Record<ClipLinkProvider, string> = { YOUTUBE: "YouTube", MEDAL: "Medal", TIKTOK: "TikTok" };
 
-/** Nature de la vidéo d'un clip : fichier envoyé (lu par le lecteur vidéo) ou lecteur intégré YouTube / Medal */
-export const ClipVideoKind = z.enum(["FILE", "YOUTUBE", "MEDAL"]);
+/** Nature de la vidéo d'un clip : fichier envoyé (lu par le lecteur vidéo) ou lecteur intégré YouTube / Medal / TikTok */
+export const ClipVideoKind = z.enum(["FILE", "YOUTUBE", "MEDAL", "TIKTOK"]);
 export type ClipVideoKind = z.infer<typeof ClipVideoKind>;
 
-export type ClipLink = { provider: ClipLinkProvider; videoId: string; startSec: number | null };
+/** `author` : compte TikTok lu dans l'adresse (@pseudo), crédité après la réponse des joueurs */
+export type ClipLink = { provider: ClipLinkProvider; videoId: string; startSec: number | null; author?: string };
 
-/** Filtre « Source » de l'administration : fichier envoyé, lien YouTube, lien Medal */
-export const CLIP_VIDEO_KIND_LABEL: Record<ClipVideoKind, string> = { FILE: "Fichier", YOUTUBE: "YouTube", MEDAL: "Medal" };
+/** Filtre « Source » de l'administration : fichier envoyé, lien YouTube, Medal ou TikTok */
+export const CLIP_VIDEO_KIND_LABEL: Record<ClipVideoKind, string> = { FILE: "Fichier", YOUTUBE: "YouTube", MEDAL: "Medal", TIKTOK: "TikTok" };
+
+/** Seul YouTube permet de choisir un passage (début) ; Medal et TikTok jouent le clip entier */
+export const clipLinkHasStart = (provider: ClipLinkProvider) => provider === "YOUTUBE";
 
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
 const MEDAL_ID = /^[A-Za-z0-9_-]{5,40}$/;
+const TIKTOK_ID = /^\d{15,22}$/;
+const TIKTOK_USER = /^[A-Za-z0-9_.]{2,24}$/;
 /** Début maximal d'un passage YouTube (12 h) */
 export const CLIP_LINK_MAX_START_SEC = 12 * 3600;
 
@@ -32,8 +39,9 @@ function parseTime(t: string | null): number | null {
 }
 
 /**
- * Lien YouTube (watch, youtu.be, shorts, live, embed) ou Medal (medal.tv/clip/…, medal.tv/games/…/clips/…) :
- * fournisseur, identifiant de la vidéo et début éventuel (paramètre t= ou start=). null pour tout autre lien.
+ * Lien YouTube (watch, youtu.be, shorts, live, embed), Medal (medal.tv/clip/…, medal.tv/games/…/clips/…) ou TikTok
+ * (tiktok.com/@pseudo/video/…, lecteur intégré) : fournisseur, identifiant de la vidéo et début éventuel (paramètre t= ou
+ * start=, YouTube). null pour tout autre lien, y compris les liens TikTok courts (vm.tiktok.com), à ouvrir d'abord.
  */
 export function parseClipLink(raw: string): ClipLink | null {
   let url: URL;
@@ -64,6 +72,18 @@ export function parseClipLink(raw: string): ClipLink | null {
     if (!id || !MEDAL_ID.test(id)) return null;
     return { provider: "MEDAL", videoId: id, startSec: null };
   }
+  if (host === "tiktok.com") {
+    let id: string | undefined;
+    let author: string | undefined;
+    if (parts[0]?.startsWith("@") && parts[1] === "video") {
+      id = parts[2];
+      author = parts[0].slice(1);
+    } else if (parts[0] === "embed" && parts[1] === "v2") id = parts[2];
+    else if (parts[0] === "player" && parts[1] === "v1") id = parts[2];
+    else if (parts[0] === "embed" || parts[0] === "v") id = parts[1]?.replace(/\.html$/, "");
+    if (!id || !TIKTOK_ID.test(id)) return null;
+    return { provider: "TIKTOK", videoId: id, startSec: null, ...(author && TIKTOK_USER.test(author) ? { author } : {}) };
+  }
   return null;
 }
 
@@ -81,8 +101,12 @@ export function formatClipClock(sec: number): string {
 
 /** Adresse publique de la vidéo (pour la modération : ouvrir la page d'origine, vérifier le titre et la chaîne) */
 export function clipLinkPageUrl(provider: ClipLinkProvider, videoId: string): string {
+  if (provider === "TIKTOK") return `https://www.tiktok.com/embed/v2/${videoId}`;
   return provider === "YOUTUBE" ? `https://www.youtube.com/watch?v=${videoId}` : `https://medal.tv/clip/${videoId}`;
 }
+
+/** Page d'un compte TikTok (crédit de l'auteur) */
+export const tiktokProfileUrl = (author: string) => `https://www.tiktok.com/@${encodeURIComponent(author)}`;
 
 /**
  * Adresse du lecteur intégré. YouTube (domaine sans cookies) : passage début → fin, lecture automatique avec le son
@@ -94,6 +118,10 @@ export function clipEmbedUrl(provider: ClipLinkProvider, videoId: string, startS
   // Lecteur Medal : adresse /games/<jeu>/clip/<id> (le nom du jeu n'est pas vérifié par Medal ; /clip/<id> redirige
   // vers l'accueil, qui refuse d'être intégré)
   if (provider === "MEDAL") return `https://medal.tv/games/clips/clip/${videoId}?autoplay=1&muted=0&loop=1&cta=0`;
+  // Lecteur officiel TikTok : sans légende ni musique (la légende donne souvent le rang), en boucle, sans menu contextuel
+  if (provider === "TIKTOK") {
+    return `https://www.tiktok.com/player/v1/${videoId}?autoplay=1&loop=1&description=0&music_info=0&rel=0&closed_caption=0&native_context_menu=0`;
+  }
   const start = Math.max(0, Math.floor(startSec));
   const end = start + Math.max(1, Math.round(durationSec));
   return `https://www.youtube-nocookie.com/embed/${videoId}?start=${start}&end=${end}&autoplay=1&mute=0&playsinline=1&rel=0&iv_load_policy=3&modestbranding=1`;
